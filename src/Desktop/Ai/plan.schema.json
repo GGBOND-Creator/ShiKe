@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "events"],
+  "properties": {
+    "summary": { "type": "string" },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "date", "time", "minutes", "category", "location", "detail", "remind", "repeat"],
+        "properties": {
+          "title": { "type": "string" },
+          "date": { "type": "string" },
+          "time": { "type": "string" },
+          "minutes": { "type": "integer" },
+          "category": { "type": "string", "enum": ["科研", "学习", "生活", "健身", "临时", "日常"] },
+          "location": { "type": "string" },
+          "detail": { "type": "string" },
+          "remind": { "type": "integer" },
+          "repeat": { "type": "string", "enum": ["none", "weekly", "daily", "weekdays"] }
+        }
+      }
+    }
+  }
+}

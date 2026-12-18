@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\src\Desktop\Windows.props" />
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Security" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Web.Extensions" />
+    <ProjectReference Include="..\src\Desktop\Shike.Desktop.csproj" />
+    <ProjectReference Include="..\src\Core\Shike.Core.csproj" />
+  </ItemGroup>
+</Project>

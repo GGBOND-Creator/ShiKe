@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="Windows.props" />
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Shike</AssemblyName>
+    <AssemblyTitle>拾刻 · 桌面日程</AssemblyTitle>
+    <ApplicationIcon>Assets\Shike.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <MetadataRoot>$(MSBuildProgramFiles32)\Windows Kits\10\UnionMetadata</MetadataRoot>
+    <WindowsKitVersion Condition="Exists('$(MetadataRoot)\10.0.19041.0\Windows.winmd')">10.0.19041.0</WindowsKitVersion>
+    <WindowsKitVersion Condition="Exists('$(MetadataRoot)\10.0.22621.0\Windows.winmd')">10.0.22621.0</WindowsKitVersion>
+    <WindowsKitVersion Condition="Exists('$(MetadataRoot)\10.0.26100.0\Windows.winmd')">10.0.26100.0</WindowsKitVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Ai\plan.schema.json" LogicalName="Shike.Ai.PlanSchema" />
+    <ProjectReference Include="..\Core\Shike.Core.csproj" />
+    <InternalsVisibleTo Include="Shike.Tests" />
+    <Reference Include="System.Runtime.WindowsRuntime">
+      <HintPath>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\System.Runtime.WindowsRuntime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="Windows">
+      <HintPath>$(MetadataRoot)\$(WindowsKitVersion)\Windows.winmd</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

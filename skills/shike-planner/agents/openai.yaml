@@ -1,0 +1,4 @@
+interface:
+  display_name: "拾刻日程"
+  short_description: "把讨论确认的时间、期限和工作量写成可预览的拾刻计划，并按需投递草稿。"
+  default_prompt: "用 $shike-planner 把我们刚讨论的安排整理进拾刻，先预览再确认。"

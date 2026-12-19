@@ -1,6 +1,6 @@
 # 参与开发
 
-先打开 Shike.sln。优先用一个不依赖当前日期的测试描述行为，再改对应模块。
+Windows 工程打开 Shike.sln，Linux 工程打开 `src/Linux/Shike.Linux.csproj`。优先用一个不依赖当前日期的测试描述行为，再改对应模块。
 
 - 时间计算放进 Core。把当前时间作为参数传入，不在算法里读取系统时钟。UI 主要负责收集输入、显示预览和提交用户确认。
 - 日程数据结构涉及旧版兼容。新增字段时为旧存档提供默认值，不随意改动已存储的字段名。
@@ -8,7 +8,16 @@
 - 复杂分支用有含义的函数名拆开，注释解释约束和取舍。提交前执行 `dotnet format whitespace Shike.sln` 和 `./build.ps1 -Test`。
 - 更改窗口捕获或提醒后，在有简体中文 OCR 的 Windows 电脑上执行 `./build.ps1 -DesktopTest`。发布前执行 `./build.ps1 -Pack` 和发行包解压测试。
 
-提交问题时请附 Windows 版本、程序版本、可复现步骤、预期和实际结果。请使用合成的消息或示例计划，不要包含真实聊天或个人数据。
+Linux 使用 .NET 10 SDK 和 [CI](.github/workflows/linux.yml) 中的中文字体、图形与 OCR 依赖。执行以下命令可在独立的 X11 桌面测试再打包。测试创建临时数据目录，不会读取用户的日程和接口密钥。
+
+~~~sh
+dotnet restore tools/LinuxTests/Shike.Linux.Tests.csproj --locked-mode
+dotnet publish tools/LinuxTests/Shike.Linux.Tests.csproj -c Release --no-restore -o artifacts/linux-tests
+xvfb-run -a -s "-screen 0 1600x1200x24" artifacts/linux-tests/Shike.Linux.Tests
+bash build-linux.sh
+~~~
+
+提交问题时请附操作系统版本、程序版本、可复现步骤、预期和实际结果。请使用合成的消息或示例计划，不要包含真实聊天或个人数据。
 
 ## AI 计划的测试
 

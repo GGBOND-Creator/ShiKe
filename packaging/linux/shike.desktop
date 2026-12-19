@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Shike
+Name[zh_CN]=拾刻
+Comment=Personal calendar, planning and reminders
+Comment[zh_CN]=桌面日程、计划与提醒
+Exec=shike
+Icon=shike
+Terminal=false
+Type=Application
+Categories=Office;Calendar;
+StartupNotify=false

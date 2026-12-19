@@ -8,7 +8,7 @@ namespace Shike
     public static class StoragePaths
     {
         public static readonly string Root = Environment.GetEnvironmentVariable("SHIKE_DATA_HOME") ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Shike");
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "Shike");
         public static readonly string Agenda = Path.Combine(Root, "agenda.bin");
         public static readonly string InboxFolder = Path.Combine(Root, "Inbox");
     }

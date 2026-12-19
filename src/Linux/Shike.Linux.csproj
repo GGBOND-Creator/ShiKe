@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>shike</AssemblyName>
+    <RootNamespace>Shike</RootNamespace>
+    <StartupObject>Shike.LinuxEntry</StartupObject>
+    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.X11" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Skia" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+  </ItemGroup>
+  <!-- 共用排程、撤销、导入及 AI 协议。WPF 和 Windows 数据保护留在原工程。 -->
+  <ItemGroup>
+    <Compile Include="../Core/*.cs" Exclude="../Core/Vault.cs" Link="Core/%(Filename)%(Extension)" />
+    <Compile Include="../Cli/Program.cs" Link="Cli/Program.cs" />
+    <Compile Include="../Desktop/Ai/*.cs" Link="Ai/%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="Shike.Linux.Tests" />
+    <EmbeddedResource Include="../Desktop/Ai/plan.schema.json" LogicalName="Shike.Ai.PlanSchema" />
+  </ItemGroup>
+</Project>

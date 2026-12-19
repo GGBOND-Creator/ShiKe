@@ -1,0 +1,58 @@
+name: Linux
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install isolated desktop and offline OCR
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth fonts-noto-cjk libice6 libsm6 libxrandr2 libxi6 libxcursor1 \
+            libfontconfig1 libfreetype6 tesseract-ocr tesseract-ocr-chi-sim tesseract-ocr-eng
+      - name: Test desktop, schedules, storage, AI preview and OCR
+        run: |
+          project=tools/LinuxTests/Shike.Linux.Tests.csproj
+          dotnet restore "$project" --locked-mode
+          dotnet publish "$project" -c Release --no-restore -o artifacts/linux-tests
+          xvfb-run -a -s "-screen 0 1600x1200x24" timeout 90s artifacts/linux-tests/Shike.Linux.Tests
+      - name: Package and check both launchers
+        run: |
+          bash build-linux.sh
+          cd dist
+          for file in *.sha256; do sha256sum -c "$file"; done
+          sudo apt-get -s install ./Shike-*-linux-amd64.deb
+          dpkg-deb -x Shike-*-linux-amd64.deb ../artifacts/deb
+          tar -xzf Shike-*-linux-x64.tar.gz -C ../artifacts
+          cd ..
+          diff -qr artifacts/deb/usr/lib/shike artifacts/Shike-*-linux-x64
+          export SHIKE_DATA_HOME="$RUNNER_TEMP/shike-test"
+          for app in artifacts/deb/usr/bin artifacts/Shike-*-linux-x64; do
+            "$app/shike" --version
+            "$app/shike-plan" check examples/week.md
+          done
+          artifacts/deb/usr/bin/shike-plan queue examples/week.md
+          result=0
+          xvfb-run -a timeout 12s artifacts/deb/usr/bin/shike || result=$?
+          test "$result" = 124
+          test -s "$SHIKE_DATA_HOME/agenda.bin"
+          artifacts/deb/usr/bin/shike-plan status | grep '待确认 3 项'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Shike-linux-x64
+          path: dist/Shike-*-linux-*
+          compression-level: 0
+          if-no-files-found: error

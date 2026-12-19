@@ -1,0 +1,3 @@
+#!/bin/sh
+# Resolve the installed symlink and the portable directory in the same way.
+exec "$(dirname "$(readlink -f "$0")")/shike" --cli "$@"

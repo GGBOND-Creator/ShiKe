@@ -4,7 +4,11 @@ using System.Linq;
 using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
+#if NETFRAMEWORK
 using System.Web.Script.Serialization;
+#else
+using JavaScriptSerializer = Shike.PlanJson;
+#endif
 using System.Collections.Generic;
 
 namespace Shike

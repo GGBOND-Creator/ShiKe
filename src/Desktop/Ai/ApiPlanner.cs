@@ -7,7 +7,11 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+#if NETFRAMEWORK
 using System.Web.Script.Serialization;
+#else
+using JavaScriptSerializer = Shike.PlanJson;
+#endif
 
 namespace Shike
 {

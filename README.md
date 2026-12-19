@@ -1,12 +1,30 @@
 # 拾刻 · Shike
 
-一个可拖动的 Windows 桌面日程助手。把会议固定下来，让报告准备、学习和生活琐事排进空档。你可以先预览时间，再决定是否开启提醒。
+一个可拖动的 Windows 和 Linux 桌面日程助手。把会议固定下来，让报告准备、学习和生活琐事排进空档。你可以先预览时间，再决定是否开启提醒。
+
+[下载最新版本](https://github.com/GGBOND-Creator/ShiKe/releases/latest) · [Windows 使用说明](使用说明.txt) · [Linux 安装和使用说明](docs/linux.md)
+
+| 平台 | 选择发行文件 | 启动方式 |
+| --- | --- | --- |
+| Windows 10 / 11 x64 | `win-x64.zip` | 完整解压后双击 `Shike.exe` |
+| Ubuntu / Debian x86-64 | `linux-amd64.deb` | 下载后运行 `sudo apt install ./Shike-2.8.0-linux-amd64.deb` |
+| 其他兼容的 Linux x86-64 桌面 | `linux-x64.tar.gz` | 解压后在目录中执行 `./shike` |
+
+Linux 版适用于 X11 和 XWayland，内置 .NET 运行时。两端共用日程、周期、撤销、自动排程和 AI 计划规则，分别保存各自的本地数据。Linux 可粘贴聊天文字、截图和拖入图片，由 Tesseract 在本机提取文字。指定聊天窗口自动采集、全局热键和托盘功能由 Windows 版提供。
+
+### Linux 桌面
+
+| 今日执行 | 深色模式与 AI 输入框 |
+| --- | --- |
+| ![Linux 执行面板](docs/linux-today.png) | ![Linux 深色模式](docs/linux-dark.png) |
+
+### Windows 桌面
 
 | 今日执行 | 深色模式与 AI 对话 |
 | --- | --- |
 | ![当前任务与接下来的安排](docs/today.png) | ![深色模式下的任务进度和底部对话](docs/today-dark.png) |
 
-## 三分钟试用
+## Windows 三分钟试用
 
 1. 完整解压 Windows x64 发行包，运行 `Shike.exe`。旧版正在运行时，先从托盘退出旧版。
 2. 点「日历」，右上角切换周、月、年。在「可用时间」设定日常可安排任务的时段。留空表示休息。
@@ -103,6 +121,12 @@ AI 对话、AI 计划和自动排程可选择「未来一周」「未来一个�
 
 ## 从源码构建
 
+### Linux
+
+使用 .NET 10 SDK、Python 3.9+、Bash 和 dpkg。执行 `bash build-linux.sh` 生成两个自包含发行包和 SHA-256 文件。图形测试与系统依赖见 [Linux 工作流](.github/workflows/linux.yml)。两种平台的项目分开构建。
+
+### Windows
+
 使用 PowerShell 7、.NET SDK 8 或更高版本、.NET Framework 4.8 Developer Pack、Windows SDK 10.0.19041、22621 或 26100。其他版本可以通过 MSBuild 属性 `WindowsKitVersion` 指定。工程没有第三方 NuGet 包依赖。
 
 ~~~powershell
@@ -134,6 +158,9 @@ AI 对话、AI 计划和自动排程可选择「未来一周」「未来一个�
 | --- | --- |
 | [Core](src/Core) | 日程模型、消息识别、排程、文件校验、提醒判断和加密存储 |
 | [Desktop](src/Desktop) | WPF 浮窗、日历、托盘、热键、屏幕选区、OCR、底部对话和 AI 接口 |
+| [Linux](src/Linux) | Avalonia 桌面、Linux 存储、提醒、截图识别和 AI 对话 |
+| [LinuxTests](tools/LinuxTests) | Linux 窗口、加密存储、中文 OCR 和排程回归测试 |
+| [packaging/linux](packaging/linux) | 桌面菜单、终端启动器和依赖许可 |
 | [Cli](src/Cli) | 供人和自动化工具使用的命令行 |
 | [tests](tests) | 日程、批量确认、兼容性、隐私和桌面交互回归测试 |
 

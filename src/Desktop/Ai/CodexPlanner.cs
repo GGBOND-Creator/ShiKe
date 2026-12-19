@@ -19,6 +19,7 @@ namespace Shike
 
         internal static string Locate()
         {
+#if NETFRAMEWORK
             // 桌面应用附带的 CLI 位于版本子目录，升级后路径会变化。
             var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "OpenAI", "Codex", "bin");
@@ -39,6 +40,16 @@ namespace Shike
                 if (File.Exists(candidate))
                     return candidate;
             }
+#else
+            foreach (var folder in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+            {
+                if (!Path.IsPathFullyQualified(folder))
+                    continue;
+                string candidate = Path.Combine(folder, "codex");
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+#endif
             return null;
         }
 
@@ -124,7 +135,11 @@ namespace Shike
             try
             {
                 if (!process.HasExited)
+#if NETFRAMEWORK
                     process.Kill();
+#else
+                    process.Kill(entireProcessTree: true);
+#endif
             }
             catch (InvalidOperationException) { }
             catch (Win32Exception) { }

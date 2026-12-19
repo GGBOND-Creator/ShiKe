@@ -2,7 +2,11 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+#if NETFRAMEWORK
 using System.Web.Script.Serialization;
+#else
+using ScriptIgnore = System.Text.Json.Serialization.JsonIgnoreAttribute;
+#endif
 
 namespace Shike
 {
@@ -103,8 +107,12 @@ namespace Shike
         {
             if (!File.Exists(path))
                 return new AiConnections();
+#if NETFRAMEWORK
             byte[] plain = ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser);
             var config = new JavaScriptSerializer().Deserialize<AiConnections>(Encoding.UTF8.GetString(plain));
+#else
+            var config = Vault.Read<AiConnections>(path);
+#endif
             config.DeepSeek.OfficialDeepSeek = true;
             if (!Enum.IsDefined(typeof(Provider), config.Active))
                 throw new FormatException("接口设置有误。");
@@ -117,6 +125,7 @@ namespace Shike
         {
             if (Active != Provider.Codex)
                 Current.Validate();
+#if NETFRAMEWORK
             string json = new JavaScriptSerializer().Serialize(this);
             byte[] data = ProtectedData.Protect(Encoding.UTF8.GetBytes(json), null, DataProtectionScope.CurrentUser);
             Directory.CreateDirectory(Path.GetDirectoryName(path));
@@ -126,6 +135,9 @@ namespace Shike
                 File.Replace(temp, path, null);
             else
                 File.Move(temp, path);
+#else
+            Vault.Write(path, this);
+#endif
         }
     }
 }

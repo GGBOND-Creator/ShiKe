@@ -8,7 +8,7 @@ namespace Shike
 {
     internal static class Program
     {
-        static int Main(string[] args)
+        internal static int Main(string[] args)
         {
             Console.OutputEncoding = new UTF8Encoding(false);
             try

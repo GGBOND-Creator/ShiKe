@@ -50,9 +50,12 @@ namespace Shike
                 Category = "日常";
         }
 
+        // 字段均为值类型或不可变字符串，快照不会持有可变子对象。
+        internal Plan Copy() => (Plan)MemberwiseClone();
+
         internal Plan ScheduledCopy(DateTime when, DateTime now)
         {
-            var copy = (Plan)MemberwiseClone();
+            var copy = Copy();
             copy.SetStart(when, now);
             return copy;
         }

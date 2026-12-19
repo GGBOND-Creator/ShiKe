@@ -20,8 +20,8 @@ namespace Shike
             {
                 Columns = columns,
                 Rows = rows,
-                MinWidth = yearly ? 660 : 730,
-                MinHeight = rows * (yearly ? 165 : 66)
+                MinWidth = 0,
+                MinHeight = rows * (yearly ? 165 : 24)
             };
             if (yearly)
             {
@@ -54,7 +54,7 @@ namespace Shike
             var scroll = new ScrollViewer
             {
                 Content = content,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto
             };
             if (yearly)
@@ -62,7 +62,7 @@ namespace Shike
                 // 拖动时只调整行列，不重建月份按钮和对话框。
                 scroll.SizeChanged += (s, e) =>
                 {
-                    int across = e.NewSize.Width >= 918 ? 4 : e.NewSize.Width >= 682 ? 3 : 2;
+                    int across = e.NewSize.Width >= 918 ? 4 : e.NewSize.Width >= 682 ? 3 : e.NewSize.Width >= 444 ? 2 : 1;
                     cells.Columns = across;
                     cells.Rows = 12 / across;
                     cells.MinWidth = 208 * across;
@@ -83,13 +83,23 @@ namespace Shike
             lines.Children.Add(LabelText(item == null ? "" : $"{item.At:HH:mm}  {item.Title}", 12,
                 today ? "White" : item?.Done == true ? Dim : Accent).Space(0, 5));
             var dayButton = ButtonFor("查看 " + day.ToString("yyyy-MM-dd"), lines, () => Navigate(day, SpanKind.Week),
-                today ? Accent : items.Count > 0 ? Pale : "#F0F4F6", -1, 10);
+                today ? Accent : items.Count > 0 ? Pale : Inset, -1, 10);
+            var compact = Stack(LabelText(day.Day.ToString(), 13, today ? "White" : Ink, true).Middle(),
+                items.Count == 0 ? null : LabelText($"{items.Count} 项", 10, accent, true).Middle());
+            dayButton.SizeChanged += (s, e) =>
+            {
+                bool small = e.NewSize.Width < 77 || e.NewSize.Height < 50;
+                dayButton.Content = small ? compact : lines;
+                if (compact.Children.Count > 1)
+                    compact.Children[1].Visibility = e.NewSize.Height < 34 ? Visibility.Collapsed : Visibility.Visible;
+                dayButton.Padding = new Thickness(small ? 1 : 7, 0, small ? 1 : 7, 0);
+            };
             dayButton.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             string tip = items.Count == 0 ? "查看这一周" : string.Join("\n", items.Take(12).Select(x =>
                 $"{x.At:HH:mm}  {x.Title}" + (string.IsNullOrWhiteSpace(x.Location) ? "" : " · " + x.Location)));
             if (items.Count > 12)
                 tip += $"\n另有 {items.Count - 12} 项";
-            return dayButton.Tool(tip).Space(3, 3, 3, 3);
+            return dayButton.Tool(tip).Space(2, 2, 2, 2);
         }
 
         private Button MonthButton(DateTime month, ILookup<DateTime, Plan> entries)
@@ -107,7 +117,7 @@ namespace Shike
                 bool today = day == DateTime.Today;
                 string ink = today ? "White" : count > 0 ? Accent : Dim;
                 var text = LabelText(day.Day.ToString(), 11, ink, today || count > 0).Middle();
-                var tile = Card(text, today ? Accent : count > 0 ? "#C7EADF" : "Transparent", 6);
+                var tile = Card(text, today ? Accent : count > 0 ? TrackColor : "Transparent", 6);
                 dates.Children.Add(tile.Space(2, 0, 2, 1));
             }
             bool current = month == Period.Start(DateTime.Today, SpanKind.Month);
@@ -116,7 +126,7 @@ namespace Shike
             var summary = LabelText(total == 0 ? "" : total + " 项", 12, Accent, true);
             var card = Stack(Split(title, summary), dates.Space(0, 4));
             var button = ButtonFor("打开 " + month.ToString("yyyy-MM"), card, () => Navigate(month, SpanKind.Month),
-                current ? Pale : "#F0F4F6", -1, 13);
+                current ? Pale : Inset, -1, 13);
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             return button.Space(4, 3, 4, 3);
         }

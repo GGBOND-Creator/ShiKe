@@ -101,6 +101,7 @@ namespace Shike
             Closing += (s, e) =>
             {
                 stopped = true;
+                RemoveChatImage();
                 imageWork?.Cancel();
                 aiWork?.Cancel();
                 messageJob?.Cancel();
@@ -163,7 +164,18 @@ namespace Shike
                 ShowAlarm(p, alert, false);
             }
         }
-        void ShowAlarm(Plan p, int kind, bool preview)
+        // 撤销提醒弹窗里的操作时，恢复仍有效的弹窗。只记编号，不持有已关闭的窗口。
+        private Action RestoreAlarm(string id, int kind) => () =>
+        {
+            var item = Data.Items.Find(p => p.Id == id);
+            var now = DateTime.Now;
+            if (item == null || item.Done || item.Silent || !item.At.HasValue || item.Snooze.HasValue)
+                return;
+            if (item.At.Value.AddMinutes(item.Minutes) > now && TimerRules.Alert(item, now) == TimerRules.None)
+                ShowAlarm(item, kind, false, false);
+        };
+
+        void ShowAlarm(Plan p, int kind, bool preview, bool sound = true)
         {
             if (alarms.TryGetValue(p.Id, out var prior))
                 prior.Close();
@@ -187,11 +199,30 @@ namespace Shike
             var title = DescriptionText(p.Title, 16, Ink);
             title.FontWeight = FontWeights.SemiBold;
             title.MaxHeight = 78;
-            var delay = ActionButton("稍后 10 分钟", "", () => { if (!preview) { TimerRules.Hold(p, DateTime.Now); Save(); } popup.Close(); });
-            var done = ActionButton("完成", "\uE73E", () => { if (!preview) { p.MarkDone(true, DateTime.Now); Save(); if (panel == "home") Home(); } popup.Close(); }, true);
+            void Respond(bool finish)
+            {
+                if (preview || !Data.Items.Contains(p))
+                {
+                    popup.Close();
+                    return;
+                }
+                var change = history.Begin(Data, finish ? "完成任务" : "稍后提醒");
+                if (finish)
+                    p.MarkDone(true, DateTime.Now);
+                else
+                    TimerRules.Hold(p, DateTime.Now);
+                if (change.Commit(Save, RestoreAlarm(p.Id, kind)))
+                {
+                    if (popup.IsVisible)
+                        popup.Close();
+                    RefreshConversation();
+                }
+            }
+            var delay = ActionButton("稍后 10 分钟", "", () => Respond(false));
+            var done = ActionButton("完成", "\uE73E", () => Respond(true), true);
             var content = Card(Stack(top, Stack(title, PlaceLine(p)).Space(0, 10, 0, 13),
                 Equal(delay.Space(0, 0, 5), done.Space(4))), "White", 13, 14).Space(8, 8, 8, 8);
-            content.BorderBrush = BrushOf("#8DC9BD");
+            content.BorderBrush = BrushOf(Outline);
             content.BorderThickness = new Thickness(1);
             var work = SystemParameters.WorkArea;
             popup.Content = content;
@@ -201,7 +232,7 @@ namespace Shike
             if (!preview)
                 alarms[p.Id] = popup;
             popup.Show();
-            if (Data.Sound)
+            if (sound && Data.Sound)
                 SystemSounds.Exclamation.Play();
         }
     }

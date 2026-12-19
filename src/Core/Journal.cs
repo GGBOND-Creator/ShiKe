@@ -22,6 +22,11 @@ namespace Shike
         public bool Pin = true;
         public bool Sound = true;
         public bool? ShowAssistant;
+        public bool PreferToday;
+        public bool DarkMode;
+        public int ThemeIndex;
+        public int OpacityPercent = 100;
+        public double ChatHeight;
         public Dictionary<string, SavedWindowSize> WindowSizes = new Dictionary<string, SavedWindowSize>();
         public double X = -100000;
         public double Y = -100000;
@@ -29,6 +34,8 @@ namespace Shike
         [OnDeserialized]
         private void Upgrade(StreamingContext context)
         {
+            if (OpacityPercent < 75 || OpacityPercent > 100)
+                OpacityPercent = 100;
             if (Hours == null || Hours.Length != 7)
                 Hours = Availability.DefaultHours();
             if (Series == null)

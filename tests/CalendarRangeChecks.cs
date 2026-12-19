@@ -69,6 +69,7 @@ namespace Shike
                 "first day after limit available after rolling forward");
             var today = DateTime.Today;
             var journal = new Journal { Sound = false, ShowAssistant = false };
+            journal.WindowSizes["home"] = new SavedWindowSize { Width = 1090, Height = 744 };
             var demo = new Plan { Pattern = Repeat.Weekly, Title = "研究讨论" };
             demo.SetStart(today.AddHours(16), DateTime.Now);
             journal.Items.Add(demo);

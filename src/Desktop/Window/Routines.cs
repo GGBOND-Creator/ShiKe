@@ -11,11 +11,12 @@ namespace Shike
     {
         private void Routines()
         {
-            OpenWidePage("routines", 780, 528);
-            Bar("周期计划", ShowCalendar);
+            Reset("routines");
+            Bar("周期计划", ShowCalendar, UndoButton().Space(0, 0, 12));
             var now = DateTime.Now;
             Data.EnsureSeries(now.Date, 28, now);
-            var text = Field("");
+            var text = Field(routineText);
+            text.TextChanged += (s, e) => routineText = text.Text;
             AutomationProperties.SetName(text, "周期要求");
             var error = DescriptionText("", 12, Sun);
             var identify = ActionButton("识别并核对", "", () =>
@@ -40,7 +41,7 @@ namespace Shike
             var actions = Row(identify, manual.Space(7));
             var form = Stack(LabelText("添加长期安排", 16, Ink, true),
                 DescriptionText("输入一条安排，例如“每周三下午两点读书会”。本机识别，核对后才会写入。", 12).Space(0, 5),
-                Split(text.Space(0, 0, 9), actions).Space(0, 12), error.Space(0, 4));
+                ResponsivePair(text, actions, 455, 8).Space(0, 12), error.Space(0, 4));
             DockIn(form.Space(23, 2, 23, 10), Dock.Top);
             DockIn(Split(LabelText($"进行中   {Data.Series.Count}", 15, Ink, true),
                 LabelText("单独改期请点周视图中的那一次", 12, Dim)).Space(23, 0, 23, 10), Dock.Top);
@@ -67,8 +68,9 @@ namespace Shike
             {
                 if (!Confirm($"跳过 {When(next.At)} 的「{seed.Title}」？其他日期保持不变。"))
                     return;
+                var change = history.Begin(Data, "跳过一次");
                 Data.RemoveOne(next);
-                Save();
+                change.Commit(Save);
                 Routines();
             });
             skip.IsEnabled = next != null;
@@ -94,13 +96,14 @@ namespace Shike
             {
                 if (!Confirm($"停止「{seed.Title}」的后续重复和提醒？过去与已完成的记录保留。"))
                     return;
+                var change = history.Begin(Data, "停止重复");
                 Data.StopSeries(seed.Id, DateTime.Now);
-                Save();
+                change.Commit(Save);
                 Routines();
             }, Sand, 37);
             var actions = Row(skip, edit.Space(6), stop.Space(6));
             actions.VerticalAlignment = VerticalAlignment.Center;
-            return Card(Split(info.Space(0, 0, 8), actions), "#EFF7F5", 12, 14);
+            return Card(ResponsivePair(info, actions, 512), Pale, 12, 12);
         }
 
         private bool Confirm(string text) => MessageBox.Show(this, text, "周期计划",

@@ -32,8 +32,7 @@ namespace Shike
             bool occurrence = item.SeriesId != null;
             bool draft = replacing == null && !item.Planned && (exists || item.Source != "手动添加");
             tiny = false;
-            Reset("edit", height: 641);
-            Fit();
+            Reset("edit");
             Action back = backToCalendar ? ShowCalendar : Home;
             if (replacing != null)
                 back = Routines;
@@ -161,8 +160,9 @@ namespace Shike
                     && length == item.Minutes && item.Flexible == (method.SelectedIndex == 1)
                     && leadMinutes == (item.Silent ? -1 : item.Lead))
                 {
+                    var detailsChange = history.Begin(Data, "编辑详情");
                     UpdateDetails();
-                    if (Save())
+                    if (detailsChange.Commit(Save))
                         back();
                     return;
                 }
@@ -194,6 +194,7 @@ namespace Shike
                     "更新周期计划", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                     return;
 
+                var change = history.Begin(Data, replacing != null ? "修改周期" : draft ? "确认日程" : exists ? "编辑日程" : "新增日程");
                 UpdateDetails();
                 item.Minutes = length;
                 item.Silent = leadMinutes < 0;
@@ -213,8 +214,8 @@ namespace Shike
                         item.Earliest = null;
                     item.Flag = "待排程";
                     item.Uncertain = false;
-                    Save();
-                    PreviewSchedule();
+                    if (change.Commit(Save))
+                        PreviewSchedule();
                     return;
                 }
 
@@ -240,8 +241,9 @@ namespace Shike
                         Category = item.Category
                     });
                 }
-                tab = 0;
-                Save();
+                if (!change.Commit(Save))
+                    return;
+                tab = PreferredTab;
                 if (backToCalendar)
                     calendarDate = start.Date;
                 back();
@@ -254,8 +256,10 @@ namespace Shike
                     if (!draft && MessageBox.Show(this, "删除「" + item.Title + "」和它的提醒？", "拾刻",
                         MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                         return;
+                    var change = history.Begin(Data, draft ? "忽略消息" : occurrence ? "跳过本次" : "删除日程");
                     Data.RemoveOne(item);
-                    Save();
+                    if (!change.Commit(Save))
+                        return;
                 }
                 back();
             });

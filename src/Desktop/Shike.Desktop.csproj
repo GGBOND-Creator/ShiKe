@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Ai\plan.schema.json" LogicalName="Shike.Ai.PlanSchema" />
+    <EmbeddedResource Include="Window\Controls.xaml" LogicalName="Shike.Controls" />
     <ProjectReference Include="..\Core\Shike.Core.csproj" />
     <InternalsVisibleTo Include="Shike.Tests" />
     <Reference Include="System.Runtime.WindowsRuntime">

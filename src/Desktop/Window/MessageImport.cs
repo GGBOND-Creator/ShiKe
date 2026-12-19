@@ -71,10 +71,12 @@ namespace Shike
                 Edit(p);
                 return;
             }
+            var change = history.Begin(Data, "导入消息");
             int count = Data.Ingest(source, list, now);
+            if (!change.Commit(Save))
+                return;
             notice = count == 0 ? "这些事项已导入" : $"已提取 {count} 条，等你核对";
             tab = 1;
-            Save();
             Home();
         }
     }

@@ -10,16 +10,9 @@ using System.Windows.Input;
 using System.Windows.Markup;
 namespace Shike
 {
-    internal static class StyleKit
+    internal static partial class StyleKit
     {
-        public const string Ink = "#162D36", Dim = "#58707B", Soft = "#E5ECEF", Accent = "#047864", Pale = "#E5F6F0", Sun = "#AB530D", Paper = "#FCFDFE", Sand = "#FFF1DE";
         public static readonly FontFamily TextFace = new FontFamily("Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
-        public static Brush BrushOf(string code)
-        {
-            var b = (SolidColorBrush)new BrushConverter().ConvertFromString(code);
-            b.Freeze();
-            return b;
-        }
         public static TextBlock LabelText(string text, double size = 14, string color = Ink, bool bold = false)
         {
             return new TextBlock { Text = text, FontSize = size, Foreground = BrushOf(color), FontFamily = TextFace, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -96,6 +89,42 @@ namespace Shike
             g.Children.Add(right);
             return g;
         }
+        // 尺寸变化时只换行，不重建控件，保持输入、焦点和滚动位置。
+        public static Grid ResponsivePair(FrameworkElement first, FrameworkElement second,
+            double breakpoint, double gap = 10, bool fill = false, double ratio = .5)
+        {
+            var grid = new Grid();
+            var column = new ColumnDefinition();
+            var other = new ColumnDefinition();
+            var row = new RowDefinition();
+            var below = new RowDefinition();
+            grid.ColumnDefinitions.Add(column);
+            grid.ColumnDefinitions.Add(other);
+            grid.RowDefinitions.Add(row);
+            grid.RowDefinitions.Add(below);
+            grid.Children.Add(first);
+            grid.Children.Add(second);
+            var star = new GridLength(1, GridUnitType.Star);
+            var zero = new GridLength(0);
+            void Arrange(bool stack)
+            {
+                column.Width = !stack && fill ? new GridLength(ratio, GridUnitType.Star) : star;
+                other.Width = stack ? zero : fill ? new GridLength(1 - ratio, GridUnitType.Star) : GridLength.Auto;
+                row.Height = fill ? star : GridLength.Auto;
+                below.Height = !stack ? zero : fill ? star : GridLength.Auto;
+                Grid.SetRow(second, stack ? 1 : 0);
+                Grid.SetColumn(second, stack ? 0 : 1);
+                second.Margin = stack ? new Thickness(0, gap, 0, 0) : new Thickness(gap, 0, 0, 0);
+            }
+            Arrange(true);
+            grid.SizeChanged += (s, e) =>
+            {
+                if (e.WidthChanged)
+                    Arrange(e.NewSize.Width < breakpoint);
+            };
+            return grid;
+        }
+
         public static Grid Equal(params UIElement[] parts)
         {
             var g = new Grid();
@@ -110,7 +139,7 @@ namespace Shike
         }
         public static Border Card(UIElement child, string bg = "Transparent", double radius = 0, double pad = 0)
         {
-            return new Border { Background = BrushOf(bg), CornerRadius = new CornerRadius(radius), Padding = new Thickness(pad), Child = child };
+            return new Border { Background = FillOf(bg), CornerRadius = new CornerRadius(radius), Padding = new Thickness(pad), Child = child };
         }
         public static Border Line() => new Border { Background = BrushOf(Soft), Height = 1 };
         static ControlTemplate button = (ControlTemplate)XamlReader.Parse(@"
@@ -122,15 +151,15 @@ namespace Shike
    <Border x:Name='shade' Background='Transparent' CornerRadius='9' IsHitTestVisible='False'/>
    </Grid>
    <ControlTemplate.Triggers>
-    <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='shade' Property='Background' Value='#13005E55'/></Trigger>
-    <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='panel' Property='BorderBrush' Value='#39B7A5'/></Trigger>
-    <Trigger Property='IsPressed' Value='True'><Setter TargetName='shade' Property='Background' Value='#27005E55'/></Trigger>
+    <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='shade' Property='Background' Value='{DynamicResource Accent}'/><Setter TargetName='shade' Property='Opacity' Value='.09'/></Trigger>
+    <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='panel' Property='BorderBrush' Value='{DynamicResource Accent}'/></Trigger>
+    <Trigger Property='IsPressed' Value='True'><Setter TargetName='shade' Property='Opacity' Value='.17'/></Trigger>
     <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='.45'/></Trigger>
    </ControlTemplate.Triggers>
   </ControlTemplate>");
         public static Button ButtonFor(string name, UIElement child, Action action, string bg = "Transparent", double height = 36, double padding = 9)
         {
-            var b = new Button { Content = child, Height = height < 0 ? double.NaN : height, Cursor = Cursors.Hand, Background = BrushOf(bg), Padding = new Thickness(padding, 0, padding, 0), Template = button, HorizontalContentAlignment = HorizontalAlignment.Center };
+            var b = new Button { Content = child, Height = height < 0 ? double.NaN : height, Cursor = Cursors.Hand, Background = FillOf(bg), Padding = new Thickness(padding, 0, padding, 0), Template = button, HorizontalContentAlignment = HorizontalAlignment.Center };
             if (height < 0)
                 b.Height = double.NaN;
             AutomationProperties.SetName(b, name);
@@ -140,7 +169,7 @@ namespace Shike
         public static Button ActionButton(string name, string icon, Action action, bool main = false, double height = 37)
         {
             string fg = main ? "White" : Ink;
-            return ButtonFor(name, Row(string.IsNullOrEmpty(icon) ? null : Glyph(icon, 14, fg).Space(0, 0, 7), LabelText(name, 13, fg, true)), action, main ? Accent : "#EEF3F5", height);
+            return ButtonFor(name, Row(string.IsNullOrEmpty(icon) ? null : Glyph(icon, 14, fg).Space(0, 0, 7), LabelText(name, 13, fg, true)), action, main ? Accent : Inset, height);
         }
         public static Button Small(string name, string icon, Action action, string color = Dim, string bg = "Transparent")
         {
@@ -150,13 +179,13 @@ namespace Shike
         }
         public static TextBox Field(string text, int height = 38)
         {
-            return new TextBox { Text = text, FontSize = 14, Foreground = BrushOf(Ink), Height = height, VerticalContentAlignment = VerticalAlignment.Center, FontFamily = TextFace, Padding = new Thickness(8, 4, 6, 4), BorderBrush = BrushOf("#B9CCCC"), Background = Brushes.White, BorderThickness = new Thickness(1), CaretBrush = BrushOf(Accent), SelectionBrush = BrushOf("#8EDACA") };
+            return new TextBox { Text = text, FontSize = 14, Foreground = BrushOf(Ink), Height = height, VerticalContentAlignment = VerticalAlignment.Center, FontFamily = TextFace, Padding = new Thickness(8, 4, 6, 4), BorderBrush = BrushOf(Outline), Background = BrushOf(Raised), BorderThickness = new Thickness(1), CaretBrush = BrushOf(Accent), SelectionBrush = BrushOf(TrackColor) };
         }
         public static ScrollViewer Scroll(UIElement e) => new ScrollViewer { Content = e, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, CanContentScroll = false, PanningMode = PanningMode.VerticalOnly };
         public static Grid Mark(double size = 26)
         {
             var g = new Grid { Width = size, Height = size };
-            var edge = new Border { Background = BrushOf(Accent), CornerRadius = new CornerRadius(size * .32) };
+            var edge = new Border { Background = FillOf(Accent), CornerRadius = new CornerRadius(size * .32) };
             g.Children.Add(edge);
             var path = new Path { Data = Geometry.Parse("M 3,9 L 8,14 L 17,3 M 3,3 L 5,5"), Stroke = Brushes.White, StrokeThickness = 2.1, Stretch = Stretch.Uniform, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Margin = new Thickness(size * .2) };
             g.Children.Add(path);

@@ -16,7 +16,9 @@ namespace Shike
     {
         private CancellationTokenSource imageWork;
 
-        private void ChooseImage()
+        private void ChooseImage() => PickImage(OpenImageFile);
+
+        private void PickImage(Action<string> selected)
         {
             var dialog = new OpenFileDialog
             {
@@ -26,7 +28,7 @@ namespace Shike
                 Multiselect = false
             };
             if (dialog.ShowDialog(this) == true)
-                OpenImageFile(dialog.FileName);
+                selected(dialog.FileName);
         }
 
         private void EnableImageDrop()
@@ -37,6 +39,12 @@ namespace Shike
                 && e.Data.GetDataPresent(DataFormats.FileDrop);
             PreviewDragOver += (s, e) =>
             {
+                if (IsChatDrop(e.GetPosition(conversation), e.Data))
+                {
+                    e.Effects = messageJob == null ? DragDropEffects.Copy : DragDropEffects.None;
+                    e.Handled = true;
+                    return;
+                }
                 if (!e.Data.GetDataPresent(DataFormats.FileDrop))
                     return;
                 e.Effects = Accept(e) ? DragDropEffects.Copy : DragDropEffects.None;
@@ -44,6 +52,12 @@ namespace Shike
             };
             PreviewDrop += (s, e) =>
             {
+                if (IsChatDrop(e.GetPosition(conversation), e.Data))
+                {
+                    e.Handled = true;
+                    e.Effects = TryChatImage(e.Data) ? DragDropEffects.Copy : DragDropEffects.None;
+                    return;
+                }
                 if (!Accept(e))
                     return;
                 e.Handled = true;
@@ -68,7 +82,7 @@ namespace Shike
         {
             bool fromCalendar = panel == "calendar";
             Action back = fromCalendar ? ShowCalendar : Home;
-            OpenWidePage("reading-image", 520, 240);
+            Reset("reading-image");
             Bar("图片识别", back);
             var state = DescriptionText("正在本机识别文字…", 15, Ink);
             var progress = new ProgressBar { IsIndeterminate = true, Height = 4, Foreground = BrushOf(Accent) };
@@ -115,7 +129,7 @@ namespace Shike
         {
             bool returnToCalendar = fromCalendar ?? (panel == "calendar");
             Action back = returnToCalendar ? ShowCalendar : Home;
-            OpenWidePage("image-review", 870, 554);
+            Reset("image-review");
             Bar("图片识别", back);
 
             var editor = Field(text);
@@ -153,7 +167,7 @@ namespace Shike
                 aiPlan.IsEnabled = copy.IsEnabled;
                 extract.IsEnabled = copy.IsEnabled && editor.Text.Length <= 32000;
                 note.Foreground = BrushOf(extract.IsEnabled ? Dim : Sun);
-                note.Text = !copy.IsEnabled ? "未识别到文字，可在右侧手动输入。" :
+                note.Text = !copy.IsEnabled ? "未识别到文字，可手动输入。" :
                     !extract.IsEnabled ? "文字过长，请只保留要提取的部分。" :
                     "仅在本机识别。请核对日期和时间，再提取待办。";
             }
@@ -161,7 +175,8 @@ namespace Shike
             UpdateActions();
 
             var actions = Row(copy, aiPlan.Space(8), extract.Space(8));
-            DockIn(Split(note.Space(0, 0, 12), actions).Space(22, 14, 22, 20), Dock.Bottom);
+            actions.HorizontalAlignment = HorizontalAlignment.Right;
+            DockIn(ResponsivePair(note, actions, 590, 6).Space(16, 6, 16, 14), Dock.Bottom);
             var right = new DockPanel();
             var caption = Row(LabelText("识别文字", 14, Ink, true), LabelText("可直接修改", 12, Dim).Space(9));
             caption.Height = 32;
@@ -169,9 +184,9 @@ namespace Shike
             right.Children.Add(caption.Space(0, 0, 0, 8));
             var box = Card(editor, "White", 10, 3);
             box.BorderThickness = new Thickness(1);
-            box.BorderBrush = BrushOf("#BAD6CF");
+            box.BorderBrush = BrushOf(Outline);
             right.Children.Add(box);
-            ContentArea(Equal(ImagePreview(picture).Space(0, 0, 8), right.Space(8)).Space(22, 0, 22, 0));
+            ContentArea(ResponsivePair(ImagePreview(picture), right, 590, 14, true).Space(16, 0, 16, 0));
         }
 
         private static FrameworkElement ImagePreview(BitmapSource picture)
@@ -205,7 +220,7 @@ namespace Shike
             DockPanel.SetDock(header, Dock.Top);
             var panel = new DockPanel();
             panel.Children.Add(header.Space(0, 0, 0, 8));
-            panel.Children.Add(Card(viewer, "#EDF2F4", 10, 10));
+            panel.Children.Add(Card(viewer, Inset, 10, 10));
             return panel;
         }
     }

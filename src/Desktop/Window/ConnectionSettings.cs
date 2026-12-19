@@ -50,38 +50,59 @@ namespace Shike
 
         private void OpenConnections(Action back)
         {
-            OpenWidePage("ai-settings", 800, 572);
+            Reset("ai-settings");
             Bar("AI 接口设置", back);
             var copy = connections.Copy();
             var content = new DockPanel();
-            var menu = Stack(LabelText("选择服务", 15, Ink, true).Space(0, 0, 0, 12));
-            menu.Width = 187;
-            DockPanel.SetDock(menu, Dock.Left);
-            content.Children.Add(menu.Space(0, 0, 20));
+            var title = LabelText("选择服务", 15, Ink, true).Space(0, 0, 0, 12);
+            var choices = new System.Windows.Controls.Primitives.UniformGrid();
+            var caption = DescriptionText("服务分别保存。切换服务后，点击「保存并使用」生效。", 12).Space(1, 10);
+            var menu = Stack(title, choices, caption);
+            content.Children.Add(menu);
             var panel = new DockPanel();
             content.Children.Add(panel);
-            ContentArea(content.Space(22, 6, 22, 21));
+            ContentArea(content.Space(16, 4, 16, 16));
+            bool compact = false;
+            void ArrangeMenu()
+            {
+                DockPanel.SetDock(menu, compact ? Dock.Top : Dock.Left);
+                menu.Width = compact ? double.NaN : 187;
+                menu.Margin = compact ? new Thickness(0, 0, 0, 9) : new Thickness(0, 0, 20, 0);
+                choices.Columns = compact ? 3 : 1;
+                title.Visibility = caption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+                foreach (Button button in choices.Children)
+                {
+                    string name = AutomationProperties.GetName(button);
+                    button.Height = compact ? 34 : 60;
+                    button.Margin = compact ? new Thickness(2, 0, 2, 0) : new Thickness(0, 0, 0, 8);
+                    button.Padding = new Thickness(compact ? 2 : 12, 0, compact ? 2 : 12, 0);
+                    button.HorizontalContentAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+                    var lines = (StackPanel)button.Content;
+                    ((TextBlock)lines.Children[0]).Text = compact && name.StartsWith("OpenAI") ? "OpenAI" : name;
+                    lines.Children[1].Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+                }
+            }
+            OnPaneSize(size => { compact = size.Width < 640; ArrangeMenu(); });
 
             void Select(Provider kind)
             {
                 if (aiWork != null)
                     return;
                 copy.Active = kind;
-                while (menu.Children.Count > 1)
-                    menu.Children.RemoveAt(1);
+                choices.Children.Clear();
                 void Add(Provider value, string name, string description)
                 {
                     bool selected = kind == value;
                     var lines = Stack(LabelText(name, 13, selected ? Accent : Ink, true),
                         LabelText(description, 11, Dim).Space(0, 4));
-                    var button = ButtonFor(name, lines, () => Select(value), selected ? Pale : "#F1F5F6", 60, 12);
+                    var button = ButtonFor(name, lines, () => Select(value), selected ? Pale : Inset, 60, 12);
                     button.HorizontalContentAlignment = HorizontalAlignment.Left;
-                    menu.Children.Add(button.Space(0, 0, 0, 8));
+                    choices.Children.Add(button.Tool(name));
                 }
                 Add(Provider.Compatible, "OpenAI / 中转站", "自定义地址和模型");
                 Add(Provider.DeepSeek, "DeepSeek", "官方 API");
                 Add(Provider.Codex, "Codex", "沿用本机登录");
-                menu.Children.Add(DescriptionText("服务分别保存。切换服务后，点击「保存并使用」生效。", 12).Space(1, 10));
+                ArrangeMenu();
                 panel.Children.Clear();
                 BuildConnectionForm(panel, copy, back);
             }
@@ -108,7 +129,7 @@ namespace Shike
             {
                 form.Children.Add(LabelText("使用 Codex", 17, Ink, true));
                 form.Children.Add(DescriptionText("通过已登录的 Codex CLI 生成建议。无需另填 API Key。").Space(0, 13));
-                form.Children.Add(DescriptionText("如需填写接口地址或接入自己的中转站，请选择左侧的 OpenAI / 中转站。").Space(0, 12));
+                form.Children.Add(DescriptionText("要填写接口地址或接入自己的中转站，请选择 OpenAI。").Space(0, 12));
                 return;
             }
 
@@ -121,6 +142,9 @@ namespace Shike
             protocol.IsEnabled = !official;
             var secret = new PasswordBox
             {
+                Background = BrushOf(Raised),
+                Foreground = BrushOf(Ink),
+                CaretBrush = BrushOf(Accent),
                 Password = profile.Secret ?? "",
                 Height = 34,
                 FontSize = 14,
@@ -132,7 +156,7 @@ namespace Shike
             AutomationProperties.SetName(model, "模型 ID");
             AutomationProperties.SetName(secret, "API Key");
             var finalUrl = DescriptionText("", 12, Accent);
-            var clear = ButtonFor("清除密钥", LabelText("清除", 12, Dim), secret.Clear, "#EEF3F5", 34);
+            var clear = ButtonFor("清除密钥", LabelText("清除", 12, Dim), secret.Clear, Inset, 34);
             form.Children.Add(LabelText(official ? "DeepSeek 官方接口" : "OpenAI 兼容接口", 17, Ink, true));
             form.Children.Add(Labeled(official ? "官方地址" : "Base URL 或完整请求地址", address));
             form.Children.Add(finalUrl.Space(0, 4));

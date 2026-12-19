@@ -28,6 +28,7 @@ namespace Shike
                 AiPlanningChecks();
                 ApiChecks();
                 RecurrenceChecks();
+                TodayAndUndoChecks();
                 PrivacyChecks();
                 WindowChecks();
                 ImageImportChecks();
@@ -37,6 +38,9 @@ namespace Shike
                 ConversationChecks();
                 CalendarRangeChecks();
                 WindowInteractionChecks();
+                TodayWindowChecks();
+                SplitWindowChecks();
+                ChatPictureChecks();
                 if (args.Contains("--live-ai"))
                     LiveAiCheck();
                 if (args.Contains("--desktop"))
@@ -44,6 +48,7 @@ namespace Shike
                     ApiRoundTrip();
                     OcrChecks();
                     ImageRecognitionChecks();
+                    ChatPictureOcrChecks();
                     RealFrames();
                 }
                 Console.WriteLine("PASS " + checks + " checks");
@@ -143,8 +148,9 @@ namespace Shike
             win.Show();
             Must(win.Topmost, "pins the floating panel");
             Shot(win, "home");
+            var original = (win.Width, win.Height, win.Left, win.Top);
             Click(win, "日历");
-            Must(win.Width > 760, "calendar expands");
+            Must(original == (win.Width, win.Height, win.Left, win.Top), "calendar keeps outer frame");
             Click(win, "可用时间");
             Shot(win, "hours");
             Click(win, "保存时段");
@@ -194,6 +200,16 @@ namespace Shike
             Must(due.Fired == 2 && win.OpenAlarms == 1, "due reminder opens");
             win.CheckAlerts();
             Must(win.OpenAlarms == 1, "single popup");
+            var notification = System.Windows.PresentationSource.CurrentSources
+                .Cast<System.Windows.PresentationSource>().Select(s => s.RootVisual)
+                .OfType<System.Windows.Window>().Single(w => w.Title == "拾刻提醒");
+            notification.UpdateLayout();
+            var hold = Elements(notification).OfType<System.Windows.Controls.Button>().Single(b =>
+                System.Windows.Automation.AutomationProperties.GetName(b) == "稍后 10 分钟");
+            hold.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Must(win.OpenAlarms == 0 && due.Snooze > DateTime.Now, "popup snoozed");
+            Click(win, "撤销");
+            Must(!due.Snooze.HasValue && win.OpenAlarms == 1 && due.Fired == TimerRules.Due, "undo snooze restores open popup");
             due.Done = true;
             win.CheckAlerts();
             Must(win.OpenAlarms == 0, "closed on finish");

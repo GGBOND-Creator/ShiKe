@@ -103,56 +103,26 @@ namespace Shike
             return null;
         }
 
-        private Size MinimumPageSize(string key)
-        {
-            switch (key)
-            {
-                case "compact":
-                    return new Size(230, 72);
-                case "home":
-                    return new Size(352, ShowAssistant ? (HasChatReply ? 524 : 418) : 302);
-                case "calendar":
-                    return new Size(630, ShowAssistant ? (HasChatReply ? 608 : 520) : 394);
-                case "ai":
-                    return new Size(724, 424);
-                case "ai-settings":
-                    return new Size(672, 466);
-                case "image-review":
-                    return new Size(720, 418);
-                case "reading-image":
-                    return new Size(366, 218);
-                case "routines":
-                    return new Size(630, 392);
-                case "edit":
-                    return new Size(366, 388);
-                default:
-                    return new Size(354, 332);
-            }
-        }
 
-        private void SizePage(string key, double width, double height, bool wide)
+        // 所有普通页面共用同一个外框。仅初始化、主动收起/展开和恢复默认大小时设置尺寸。
+        private void SizeForMode(bool compact, bool reset = false)
         {
-            var work = SystemParameters.WorkArea;
-            var home = floatingPosition ?? new Point(Left, Top);
-            bool stay = wide && floatingPosition.HasValue && key == sizeKey;
-            floatingPosition = wide ? home : (Point?)null;
+            string key = compact ? "compact" : "home";
+            if (key == sizeKey && !reset)
+                return;
+
             sizeKey = key;
-            var minimum = MinimumPageSize(key);
-            MinWidth = Math.Min(minimum.Width, work.Width - 8);
-            MinHeight = Math.Min(minimum.Height, work.Height - 8);
-            if (Data.WindowSizes.TryGetValue(key, out var custom) && custom != null
-                && custom.Width > 0 && custom.Height > 0)
-            {
-                width = custom.Width;
-                height = custom.Height;
-            }
-            Width = Math.Max(MinWidth, Math.Min(width, work.Width - 8));
-            Height = Math.Max(MinHeight, Math.Min(height, work.Height - 8));
-            if (!stay)
-            {
-                Left = wide ? work.Left + (work.Width - Width) / 2 : home.X;
-                Top = wide ? work.Top + (work.Height - Height) / 2 : home.Y;
-            }
+            var work = SystemParameters.WorkArea;
+            var normal = compact ? new Size(324, 86) : new Size(388, 700);
+            MinWidth = Math.Min(compact ? 230 : 352, work.Width - 8);
+            MinHeight = Math.Min(compact ? 72 : 480, work.Height - 8);
+            // 兼容 2.5 及更早版本，沿用用户最后一次设置的浮窗尺寸。
+            if (Data.WindowSizes.TryGetValue(key, out var saved) && saved != null
+                && saved.Width > 0 && saved.Height > 0)
+                normal = new Size(saved.Width, saved.Height);
+
+            Width = Math.Max(MinWidth, Math.Min(normal.Width, work.Width - 8));
+            Height = Math.Max(MinHeight, Math.Min(normal.Height, work.Height - 8));
             if (Left >= work.Left && Left < work.Right && Left + Width > work.Right)
                 Left = Math.Max(work.Left, work.Right - Width);
             if (Top >= work.Top && Top < work.Bottom && Top + Height > work.Bottom)
@@ -162,6 +132,8 @@ namespace Shike
         private void RestoreWindowSizes()
         {
             Data.WindowSizes.Clear();
+            Data.ChatHeight = 0;
+            SizeForMode(false, true);
             Home();
             Fit();
             Save();

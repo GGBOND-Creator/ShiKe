@@ -21,14 +21,21 @@ namespace Shike
         readonly List<ChatBinding> watches = new List<ChatBinding>();
         bool tiny;
         int tab;
+        const int TodayTab = 3;
+        int PreferredTab => Data.PreferToday ? TodayTab : 0;
         string panel = "", notice = "";
+        string feedback = "";
+        DateTime feedbackUntil;
         TextBlock clock, date, status;
+        internal Func<DateTime> LocalTime { get; set; } = () => DateTime.Now;
         string lastDay = "";
-        Point? floatingPosition;
-        double NormalHeight => Math.Min(518, SystemParameters.WorkArea.Height - 8);
         public Desk(Journal data, Action save)
         {
             Data = data;
+            tab = PreferredTab;
+            history.Applied += OnScheduleChanged;
+            PreviewKeyDown += UndoShortcut;
+            ApplyAppearance();
             Data.EnsureSeries(DateTime.Today, Scheduler.ReminderDays, DateTime.Now);
             persist = save;
             WindowStyle = WindowStyle.None;
@@ -43,44 +50,43 @@ namespace Shike
             SnapsToDevicePixels = true;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
             TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
-            Width = 388;
-            Height = NormalHeight;
             WindowStartupLocation = WindowStartupLocation.Manual;
+            SizeForMode(false);
             var work = SystemParameters.WorkArea;
             Left = work.Right - Width - 13;
-            Top = work.Top + 46;
+            Top = Math.Min(work.Top + 46, work.Bottom - Height - 4);
             if (data.X > -99000)
             {
                 Left = data.X;
                 Top = data.Y;
             }
             Fit();
-            surface.Background = BrushOf(Paper);
             surface.Margin = new Thickness(PaperMargin);
             surface.CornerRadius = new CornerRadius(18);
-            surface.BorderBrush = BrushOf("#D8E4E6");
             surface.BorderThickness = new Thickness(1);
             // 仅给底层边框加阴影，文字和图标留在原生 DPI 的绘制层。
             var shadow = new Border
             {
                 Margin = surface.Margin,
                 CornerRadius = surface.CornerRadius,
-                Background = Brushes.White,
                 IsHitTestVisible = false
             };
+            shadow.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { Source = surface });
             shadow.Effect = new DropShadowEffect { Color = Color.FromRgb(12, 41, 51), Opacity = .19, BlurRadius = 14, ShadowDepth = 3, Direction = 270 };
             var layers = new Grid();
             layers.Children.Add(shadow);
             layers.Children.Add(surface);
             EnableEdgeResizing(layers);
             Content = layers;
-            surface.Child = frame;
+            BuildWorkspace();
             EnableImageDrop();
             PreviewKeyDown += (s, e) =>
             {
                 if (e.Key == Key.Escape)
                 {
-                    if (panel == "home")
+                    if (photoPreview != null)
+                        ClosePhotoPreview();
+                    else if (panel == "home")
                         ToggleCompact();
                     else if (panel == "count")
                         AbortBinding();
@@ -93,7 +99,15 @@ namespace Shike
                     Edit(new Plan());
                     e.Handled = true;
                 }
-                if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.V && panel == "home" && !(e.OriginalSource is TextBox))
+                bool paste = (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.V)
+                    || (Keyboard.Modifiers == ModifierKeys.Shift && e.Key == Key.Insert);
+                if (paste && conversation.IsKeyboardFocusWithin)
+                {
+                    if (PasteChatImage())
+                        e.Handled = true;
+                    return;
+                }
+                if (paste && panel == "home" && !(e.OriginalSource is TextBox))
                 {
                     e.Handled = true;
                     Paste();
@@ -114,8 +128,8 @@ namespace Shike
         }
         bool Save()
         {
-            Data.X = floatingPosition?.X ?? Left;
-            Data.Y = floatingPosition?.Y ?? Top;
+            Data.X = Left;
+            Data.Y = Top;
             try
             {
                 persist();
@@ -143,14 +157,7 @@ namespace Shike
                 }
             };
         }
-        // 展开页面时记住浮窗位置，避免把居中坐标存进日程库。
-        void OpenWidePage(string kind, double width, double height)
-        {
-            tiny = false;
-            Reset(kind, width, height, true);
-        }
-
-        void Reset(string kind, double width = 388, double height = 518, bool wide = false)
+        void Reset(string kind)
         {
             imageWork?.Cancel();
             // 旧请求可能还在结束中，新页面不能继续引用它。
@@ -158,12 +165,15 @@ namespace Shike
             aiWork = null;
             previous?.Cancel();
             frame.Children.Clear();
+            paneResized = null;
+            updateToday = null;
+            undoButton = null;
             panel = kind;
             clock = date = status = null;
-            if (tiny && kind == "home")
-                SizePage("compact", 324, 86, false);
-            else
-                SizePage(kind, width, height, wide);
+            if (kind != "home")
+                tiny = false;
+            SizeForMode(tiny);
+            LayoutConversation();
         }
         void DockIn(UIElement el, Dock side)
         {
@@ -219,11 +229,12 @@ namespace Shike
         }
         public void Home()
         {
-            int extraHeight = ShowAssistant ? (HasChatReply ? 274 : 122) : 0;
-            Reset("home", height: 518 + extraHeight);
+            Reset("home");
             if (tiny)
             {
-                var p = AgendaItems(0).FirstOrDefault();
+                var now = DateTime.Now;
+                var p = tab == TodayTab ? TodayAgenda.Read(Data, now).Current ??
+                    AgendaItems(0).FirstOrDefault(x => x.At >= now) : AgendaItems(0).FirstOrDefault();
                 int c = Data.Items.Count(x => !x.Planned && !x.Done);
                 var line = LabelText(p == null ? (c > 0 ? c + " 条待确认" : "暂时没有日程") : When(p.At) + "   " + p.Title, 13, Ink, true);
                 var drag = Card(Split(Mark(24).Space(0, 0, 9), line, false));
@@ -232,30 +243,43 @@ namespace Shike
                 return;
             }
             Bar("");
-            date = LabelText("", 23, Ink, true);
+            date = LabelText("", 19, Ink, true);
             clock = LabelText("", 14, Dim);
             clock.FontFamily = new FontFamily("Segoe UI");
-            clock.FontSize = 17;
+            clock.FontSize = 15;
             clock.ToolTip = "跟随 Windows 系统时间";
-            var headline = Card(Split(date, clock)).Space(18, 3, 18, 9);
-            Drag(headline);
+            var handle = Card(Split(date, clock));
+            var headline = Split(handle, UndoButton().Space(10)).Space(17, 1, 16, 7);
+            Drag(handle);
             DockIn(headline, Dock.Top);
-            var list = AgendaItems(tab).ToList();
-            var tabs = Equal(Tab("日程", 0), Tab("待确认", 1), Tab("已完成", 2)).Space(11, 0, 11, 0);
+            var tabs = Equal(Tab("今日执行", TodayTab), Tab("日程", 0), Tab("待确认", 1), Tab("已完成", 2)).Space(11, 0, 11, 0);
             DockIn(tabs, Dock.Top);
             DockIn(Line().Space(16, 0, 16), Dock.Top);
             status = LabelText("", 11, Dim);
-            var stateBtn = ButtonFor("管理对话", Row(Glyph("\uE8F2", 13, Accent).Space(0, 0, 5), status, Glyph("\uE76C", 10, Dim).Space(4)), Sources, "Transparent", 27, 3);
+            var chevron = Glyph("\uE76C", 10, Dim).Space(4);
+            var stateBtn = ButtonFor("管理对话", Row(Glyph("\uE8F2", 13, Accent).Space(0, 0, 5), status, chevron), Sources, "Transparent", 27, 3);
             stateBtn.HorizontalAlignment = HorizontalAlignment.Left;
-            var settings = Small("提醒设置", "\uE713", () => Settings()).Tool("提醒设置与退出");
+            var settings = Small("提醒设置", "\uE713", Settings).Tool("外观、提醒与 AI 设置");
             var controls = Equal(
-                ActionButton("导入消息", "\uE8C8", Paste).Tool("粘贴文字或截图  Ctrl + Alt + D").Space(0, 0, 4),
-                ActionButton("导入图片", "\uE8B9", ChooseImage).Tool("选择图片，也可以拖放到浮窗").Space(3, 0, 3),
-                ActionButton("添加", "\uE710", () => Edit(new Plan()), true).Space(4));
+                HomeAction("导入消息", "\uE8C8", Paste).Tool("粘贴文字或截图  Ctrl + Alt + D").Space(0, 0, 4),
+                HomeAction("导入图片", "\uE8B9", ChooseImage).Tool("选择图片，也可以拖放到浮窗").Space(3, 0, 3),
+                HomeAction("添加", "\uE710", () => Edit(new Plan()), true).Space(4));
             var options = Split(stateBtn, Row(ChatToggle(), settings.Space(3))).Space(0, 4);
-            DockIn(Stack(Line().Space(0, 0, 0, 10), controls, options,
-                ShowAssistant ? ChatBox(false) : null).Space(15, 0, 15, 7), Dock.Bottom);
+            DockIn(HomeTools(controls, options), Dock.Bottom);
+            OnPaneSize(size =>
+            {
+                bool reduced = IconToolbar(size);
+                status.Visibility = chevron.Visibility = reduced ? Visibility.Collapsed : Visibility.Visible;
+                stateBtn.ToolTip = reduced ? "管理 QQ / 微信对话" : null;
+            });
+            lastDay = "";
             UpdateStatus();
+            if (tab == TodayTab)
+            {
+                TodayView();
+                return;
+            }
+            var list = AgendaItems(tab).ToList();
             if (list.Count == 0)
             {
                 string label = tab == 0 ? "还没有安排" : tab == 1 ? "没有待确认的消息" : "完成的事会留在这里";
@@ -302,7 +326,8 @@ namespace Shike
         {
             if (panel != "home" && panel != "calendar")
                 return;
-            string day = DateTime.Now.ToString("M 月 d 日  ddd", CultureInfo.GetCultureInfo("zh-CN"));
+            var now = LocalTime();
+            string day = now.ToString("M 月 d 日  ddd", CultureInfo.GetCultureInfo("zh-CN"));
             if (lastDay != "" && lastDay != day)
             {
                 lastDay = day;
@@ -315,17 +340,34 @@ namespace Shike
             if (date != null)
                 date.Text = day;
             if (clock != null)
-                clock.Text = DateTime.Now.ToString("HH:mm:ss");
+                clock.Text = now.ToString("HH:mm:ss");
+            updateToday?.Invoke(now);
+            if (feedback != "" && now >= feedbackUntil)
+            {
+                feedback = "";
+                RenderStatus();
+            }
+        }
+        private void ShowFeedback(string message)
+        {
+            feedback = message;
+            feedbackUntil = LocalTime().AddSeconds(5);
         }
         void UpdateStatus()
         {
             RefreshTime();
+            RenderStatus();
+        }
+        private void RenderStatus()
+        {
             if (status != null)
             {
                 int count = watches.Count(x => !x.Paused);
                 int live = watches.Count(x => !x.Paused && x.State.StartsWith("最近检查"));
                 status.MaxWidth = 145;
-                if (notice != "")
+                if (feedback != "")
+                    status.Text = feedback;
+                else if (notice != "")
                     status.Text = notice;
                 else if (watches.Count == 0)
                     status.Text = "选择 QQ / 微信对话";
@@ -335,7 +377,8 @@ namespace Shike
                     status.Text = $"正在检查 {live} 个对话";
                 else
                     status.Text = $"{live} / {count} 个对话可读，查看原因";
-                status.Foreground = BrushOf(notice != "" || count > live ? Sun : Dim);
+                status.ToolTip = status.Text;
+                status.Foreground = BrushOf(feedback != "" ? Accent : notice != "" || count > live ? Sun : Dim);
             }
         }
         static int Index(Plan x) => x.Done ? 2 : x.Planned ? 0 : 1;
@@ -358,16 +401,25 @@ namespace Shike
         }
         Button Tab(string text, int i)
         {
-            int n = AgendaItems(i).Count();
+            int n = i == TodayTab ? 0 : AgendaItems(i).Count();
             string ink = tab == i ? Accent : Dim;
             var inside = Row(LabelText(text, 13, ink, tab == i));
             if (n > 0)
-                inside.Children.Add(Card(LabelText(n.ToString(), 11, i == 1 ? Sun : ink, true), i == 1 ? Sand : Soft, 6, 3).Space(5));
+                inside.Children.Add(Card(LabelText(n > 99 ? "99+" : n.ToString(), 10, i == 1 ? Sun : ink, true), i == 1 ? Sand : Soft, 6, 2).Space(3));
             var shell = Card(inside.Middle());
             shell.Padding = new Thickness(0, 6, 0, 8);
             shell.BorderThickness = new Thickness(0, 0, 0, 2);
             shell.BorderBrush = BrushOf(tab == i ? Accent : "Transparent");
-            return ButtonFor(text, shell, () => { tab = i; Home(); }, "Transparent", 40, 0);
+            return ButtonFor(text, shell, () =>
+            {
+                tab = i;
+                if ((i == TodayTab || i == 0) && Data.PreferToday != (i == TodayTab))
+                {
+                    Data.PreferToday = i == TodayTab;
+                    Save();
+                }
+                Home();
+            }, "Transparent", 38, 0);
         }
         static string Day(DateTime dt)
         {
@@ -396,15 +448,15 @@ namespace Shike
                 : Small(p.Done ? "恢复任务" : "完成任务", p.Done ? "\uE73E" : "\uE739",
                     () => ToggleDone(p), p.Done ? Accent : Dim);
             var row = Split(icon.Space(0, 0, 3), content, false);
-            var box = Card(row, draft ? "#FFF6E8" : "#EEF5F4", 10, 4).Space(0, 2, 0, 4);
+            var box = Card(row, draft ? Sand : Pale, 10, 4).Space(0, 2, 0, 4);
             return box;
         }
         private void ToggleDone(Plan item)
         {
+            var change = history.Begin(Data, item.Done ? "恢复任务" : "完成任务");
             item.MarkDone(!item.Done, DateTime.Now);
-            if (!item.Done)
-                tab = 0;
-            Save();
+            if (change.Commit(Save) && !item.Done)
+                tab = PreferredTab;
             Home();
         }
 
@@ -414,7 +466,8 @@ namespace Shike
             Bar("提醒设置", Home);
             var sound = new CheckBox { Content = "提醒时播放系统提示音", IsChecked = Data.Sound, FontSize = 14, Foreground = BrushOf(Ink) };
             sound.Click += (s, e) => { Data.Sound = sound.IsChecked == true; Save(); };
-            ContentArea(Scroll(Stack(sound.Space(0, 12, 0, 12),
+            ContentArea(Scroll(Stack(ActionButton("外观设置", "\uE790", Appearance).Space(0, 4, 0, 4),
+             sound.Space(0, 12, 0, 12),
              DescriptionText("时间跟随这台电脑。隐藏到托盘后仍会检查日程，电脑休眠或退出拾刻时不会响铃。"),
              ActionButton("预览提醒", "\uE7ED", () => ShowAlarm(new Plan { Title = "这是提醒预览", At = DateTime.Now }, 2, true)).Space(0, 12),
              ActionButton("AI 接口设置", "\uE713", () => OpenConnections(Settings)).Space(0, 9),

@@ -29,6 +29,8 @@ namespace Shike
             try
             {
                 CheckResizeHandles(window);
+                DragDivider(window, -35);
+                double height = NamedPane(window, "对话区").ActualHeight;
                 CheckEditableDetails(window);
                 var saved = Vault.Load(file);
                 Must(saved.Items.Single().Location == "南楼 302" && saved.Items.Single().Note.Contains("讲义"), "editable fields survive reload");
@@ -36,13 +38,15 @@ namespace Shike
                 restored.Show();
                 try
                 {
-                    Must(Math.Abs(restored.Width - 468) < 2, "floating width restored on launch");
+                    Must(Math.Abs(restored.Width - 790) < 2, "last outer width restored on launch");
+                    Must(saved.ChatHeight > 180 && Math.Abs(NamedPane(restored, "对话区").ActualHeight - height) < 2,
+                        "encrypted split height restored on launch");
                     Click(restored, "日历");
-                    Must(Math.Abs(restored.Width - 790) < 2, "calendar has its own saved size");
+                    Must(Math.Abs(restored.Width - 790) < 2, "calendar shares the outer size");
                     Click(restored, "返回");
                     Click(restored, "提醒设置");
                     Click(restored, "恢复默认窗口大小");
-                    Must(restored.Width == 388, "return to default size");
+                    Must(restored.Width == 388 && saved.ChatHeight == 0, "restore both outer size and split");
                 }
                 finally { restored.Close(); }
             }
@@ -88,6 +92,7 @@ namespace Shike
             Shot(win, "minimum-home");
             Resize(468, 562);
             Click(win, "日历");
+            Must(Math.Abs(win.Width - 468) < 2 && Math.Abs(win.Height - 562) < 2, "calendar accepts small desktop size");
             Click(win, "年视图");
             Resize(win.MinWidth, win.MinHeight);
             Shot(win, "minimum-year");
@@ -101,11 +106,11 @@ namespace Shike
             Click(win, "月视图");
             Must(Math.Abs(win.Width - 790) < 2 && Math.Abs(win.Height - 602) < 2, "calendar size remains when switching views");
             Click(win, "返回");
-            Must(Math.Abs(win.Width - 468) < 2 && Math.Abs(win.Height - 562) < 2 &&
-                NamedField(win, "日程对话").Text == "保留这份草稿", "floating size and chat text survive");
+            Must(Math.Abs(win.Width - 790) < 2 && Math.Abs(win.Height - 602) < 2 &&
+                NamedField(win, "日程对话").Text == "保留这份草稿", "outer size and chat text survive return");
             Click(win, "收起");
             Click(win, "展开");
-            Must(Math.Abs(win.Width - 468) < 2, "compact mode does not overwrite custom width");
+            Must(Math.Abs(win.Width - 790) < 2, "compact mode does not overwrite custom width");
             Click(win, "新对话");
         }
 

@@ -21,7 +21,8 @@ namespace Shike
                 if (count == 0)
                     return;
                 notice = "";
-                tab = 1;
+                if (tab != TodayTab)
+                    tab = 1;
                 Home();
                 tray?.ShowBalloonTip(3000, "拾刻", $"收到 {count} 项计划，请到「日历 → 自动排程」预览。",
                     System.Windows.Forms.ToolTipIcon.Info);
@@ -54,17 +55,15 @@ namespace Shike
             try
             {
                 var drafts = PlanFile.Load(picker.FileName);
+                var change = history.Begin(Data, "导入计划");
                 int count = Data.Import(drafts);
                 if (count == 0)
                 {
                     MessageBox.Show(this, "这份计划中的事项都已导入。", "拾刻");
                     return;
                 }
-                if (!Save())
-                {
-                    Data.Items.RemoveRange(Data.Items.Count - count, count);
+                if (!change.Commit(Save))
                     return;
-                }
                 PreviewSchedule(SpanKind.Year);
             }
             catch (Exception ex)
@@ -104,7 +103,7 @@ namespace Shike
                     DescriptionText(summary, 13, proposal.Start.HasValue ? Accent : Sun).Space(0, 2),
                     LabelText(previous, 11, Dim).Space(0, 3)).Space(9, 8, 9, 8);
                 var button = ButtonFor("查看 " + item.Title, lines, () => Edit(item, backToCalendar: true),
-                    proposal.Start.HasValue ? "#EDF7F4" : "#FFF5E5", -1, 0);
+                    proposal.Start.HasValue ? Pale : Sand, -1, 0);
                 button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                 content.Children.Add(button.Space(0, 0, 0, 6));
             }
@@ -113,13 +112,15 @@ namespace Shike
 
             var apply = ActionButton("确认安排", "\uE73E", () =>
             {
+                var change = history.Begin(Data, "自动排程");
                 if (!Scheduler.TryApply(Data, changes, DateTime.Now, out string message, span))
                 {
                     MessageBox.Show(this, message, "拾刻");
                     PreviewSchedule(span);
                     return;
                 }
-                Save();
+                if (!change.Commit(Save))
+                    return;
                 var date = changes.Where(c => c.Start.HasValue).Min(c => c.Start.Value.Date);
                 calendarDate = date;
                 ShowCalendar();
@@ -158,9 +159,10 @@ namespace Shike
                         return;
                     }
                 }
+                var change = history.Begin(Data, "修改可用时间");
                 Data.Hours = fields.Select(x => x.Text.Trim()).ToArray();
-                Save();
-                ShowCalendar();
+                if (change.Commit(Save))
+                    ShowCalendar();
             }, true);
             DockIn(Stack(note.Space(0, 0, 0, 6), confirm).Space(17, 2, 17, 15), Dock.Bottom);
             ContentArea(Scroll(list.Space(17, 0, 17, 0)));

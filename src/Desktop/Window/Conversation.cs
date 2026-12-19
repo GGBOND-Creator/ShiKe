@@ -42,12 +42,12 @@ namespace Shike
                 Data.ShowAssistant = !ShowAssistant;
                 Save();
                 RefreshConversation();
-                Fit();
-            }, ShowAssistant ? Pale : "#EFF4F6", 27, 9).Tool(title);
+            }, ShowAssistant ? Pale : Inset, 27, 9).Tool(title);
         }
 
         private void ClearChat()
         {
+            RemoveChatImage();
             chatQuestion = chatAnswer = chatText = "";
             linkedItem = null;
             pendingChat = null;
@@ -55,91 +55,6 @@ namespace Shike
             RefreshConversation();
         }
 
-        private FrameworkElement ChatBox(bool wide)
-        {
-            bool busy = messageJob != null;
-            string provider = connectionError ? "检查接口设置" : connections.Label;
-            var service = LabelText(provider, 11, Dim, true).Tool(provider);
-            var link = ButtonFor("关联日程", LabelText(linkedItem == null ? "关联日程" : "已关联 · " + linkedItem.Title,
-                11, Accent, true), () => { }, Pale, 25, 7);
-            link.MaxWidth = wide ? 270 : 120;
-            link.IsEnabled = !busy;
-            link.Click += (s, e) => ChooseTarget(link);
-            var clear = Small("新对话", "\uE710", ClearChat);
-            clear.IsEnabled = !busy;
-            var range = ButtonFor("对话范围", Row(LabelText(PlanningRanges[(int)chatSpan], 11, Accent, true),
-                Glyph("\uE70D", 9, Accent).Space(4)), () => { }, Pale, 25, 7);
-            range.Tool(PlanningHint(DateTime.Now, chatSpan));
-            range.IsEnabled = !busy;
-            range.Click += (s, e) => ChooseChatSpan(range);
-            var header = Split(service, Row(range.Space(0, 0, 5), link, clear.Space(4)));
-
-            var box = Field(chatText, 46);
-            box.BorderThickness = new Thickness(0);
-            box.TextWrapping = TextWrapping.Wrap;
-            box.AcceptsReturn = true;
-            box.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            box.IsReadOnly = busy;
-            box.MaxLength = 6000;
-            box.FontSize = 13;
-            AutomationProperties.SetName(box, "日程对话");
-            var placeholder = LabelText("说说要新增或调整的安排…", 13, Dim).Space(9);
-            placeholder.IsHitTestVisible = false;
-            void ShowHint() => placeholder.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            box.TextChanged += (s, e) => { chatText = box.Text; ShowHint(); };
-            ShowHint();
-            var entry = new Grid();
-            entry.Children.Add(box);
-            entry.Children.Add(placeholder);
-            var send = ButtonFor(busy ? "取消发送" : "发送", Glyph(busy ? "\uE71A" : "\uE72A", 15, "White"),
-                SendChat, Accent, 34, 0).Tool(busy ? "取消" : "发送  Enter · 换行  Shift + Enter");
-            send.Width = 35;
-            send.VerticalAlignment = VerticalAlignment.Center;
-            box.PreviewKeyDown += (s, e) =>
-            {
-                if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
-                {
-                    e.Handled = true;
-                    if (!busy && !e.IsRepeat)
-                        SendChat();
-                }
-            };
-            var input = Card(Split(entry, send.Space(4, 0, 6)), "White", 10, 2);
-            input.BorderBrush = BrushOf("#A5CFC5");
-            input.BorderThickness = new Thickness(1);
-            var body = Stack(header);
-            if (HasChatReply)
-            {
-                var transcript = Stack();
-                if (chatQuestion.Length > 0)
-                    transcript.Children.Add(DescriptionText("你  " + chatQuestion, 12, Dim));
-                transcript.Children.Add(DescriptionText(chatAnswer, 13, Ink).Space(0, 3));
-                var scroll = Scroll(transcript);
-                scroll.MaxHeight = Height < 600 ? 47 : wide ? 72 : 100;
-                scroll.Loaded += (s, e) => scroll.ScrollToEnd();
-                var ready = chatPreview.Count(p => p.Start.HasValue);
-                if (pendingChat != null && ready > 0 && !busy)
-                {
-                    bool several = chatPreview.Count > 1;
-                    string action = several ? "逐项核对" : pendingChat.OriginalTime.HasValue ? "确认改期" : "确认新增";
-                    var accept = ActionButton(action, "", () =>
-                    {
-                        if (several)
-                            OpenAiPlanner(chatQuestion, preset: pendingChat);
-                        else
-                            CommitChat();
-                    }, true, 30);
-                    accept.HorizontalAlignment = HorizontalAlignment.Right;
-                    body.Children.Add(Card(Stack(scroll, accept.Space(0, 5)), "#ECF6F3", 9, 8).Space(0, 2, 0, 7));
-                }
-                else
-                    body.Children.Add(Card(scroll, "#F0F4F6", 9, 7).Space(0, 2, 0, 7));
-            }
-            body.Children.Add(input);
-            var disclosure = DescriptionText("AI 可见对话和关联事项的标题、时间和时长。", 10.5, Dim);
-            body.Children.Add(disclosure.Space(1, 4));
-            return body;
-        }
 
         private void ChooseChatSpan(Button source)
         {
@@ -252,34 +167,48 @@ namespace Shike
                 messageJob.Cancel();
                 return;
             }
-            var question = chatText.Trim();
+            var typed = chatText.Trim();
+            var photo = chatImage;
+            if (photo != null && !photo.Ready)
+            {
+                ShowChatHint(photo.Loading ? "图片还在识别，请稍候。" : "请补充图片文字，或移除图片后发送。");
+                return;
+            }
+            var question = photo == null ? typed :
+                (typed.Length == 0 ? "请从图片文字中提取日程。" : typed) + "\n【图片识别文字】\n" + photo.Text.Trim();
             if (question.Length == 0)
                 return;
             var now = DateTime.Now;
-            if (Regex.IsMatch(question, @"^(请|帮我|麻烦|把|将)*(取消|删除|停止重复)|(?:取消|删除)(?:掉|了)?[。！]?$"))
+            chatHint = "";
+            void RejectQuestion()
             {
                 pendingChat = null;
                 chatPreview.Clear();
-                chatAnswer = "请点日程手动删除或跳过本次。要停止后续重复，请用「日历 → 周期计划」。";
+                if (photo != null)
+                    chatHint = chatAnswer;
                 RefreshConversation();
+            }
+            if (Regex.IsMatch(question, @"^(请|帮我|麻烦|把|将)*(取消|删除|停止重复)|(?:取消|删除)(?:掉|了)?[。！]?$"))
+            {
+                chatAnswer = "请点日程手动删除或跳过本次。要停止后续重复，请用「日历 → 周期计划」。";
+                RejectQuestion();
                 return;
             }
             if (!ResolveTarget(question, now))
             {
-                pendingChat = null;
-                RefreshConversation();
+                RejectQuestion();
                 return;
             }
             string context = pendingChat != null && chatQuestion.Length + chatAnswer.Length <= 1600
                 ? "上一轮需求 " + chatQuestion + "\n上次建议 " + chatAnswer + "\n按最新要求调整 " : "";
             if (context.Length + question.Length > AiRequest.MaxInput)
             {
-                chatAnswer = "请把输入精简到 6000 字以内。";
-                pendingChat = null;
-                RefreshConversation();
+                chatAnswer = "请将对话和图片文字合计精简到 8000 字以内。";
+                RejectQuestion();
                 return;
             }
             var request = new AiRequest(context + question, now, Period.PlanningDays(now, chatSpan), Data, false, linkedItem);
+            chatImage = null;
             chatQuestion = question;
             chatText = "";
             chatAnswer = "正在生成建议…";
@@ -305,7 +234,12 @@ namespace Shike
                 finally
                 {
                     if (pendingChat == null && chatQuestion == question)
-                        chatText = question;
+                    {
+                        chatText = typed;
+                        chatImage = photo;
+                        if (photo != null)
+                            chatHint = chatAnswer;
+                    }
                     messageJob = null;
                     if (!stopped)
                         RefreshConversation();
@@ -333,13 +267,14 @@ namespace Shike
         private void CommitChat()
         {
             var at = chatPreview[0].Start.Value;
-            bool success = pendingChat.TryWrite(Data, chatPreview, DateTime.Now, Save, out string message);
+            var change = history.Begin(Data, pendingChat.OriginalTime.HasValue ? "AI 改期" : "AI 新增");
+            bool success = pendingChat.TryWrite(Data, chatPreview, DateTime.Now, () => change.Commit(Save), out string message);
             chatAnswer = message;
             if (success)
             {
                 chatAnswer += " · " + When(at);
                 calendarDate = at.Date;
-                tab = 0;
+                tab = PreferredTab;
                 linkedItem = null;
             }
             else

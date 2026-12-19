@@ -41,6 +41,8 @@ namespace Shike
             Add(5, 15, 30, "羽毛球", "健身", 60);
             Add(6, 19, 0, "回顾这一周", "生活", 30);
             window.Data.Items.Add(new Plan { Title = "预约会议室", Source = "手动导入" });
+            window.Width = 1070;
+            window.Height = 650;
             window.Home();
             Click(window, "日历");
             Shot(window, "example-week");

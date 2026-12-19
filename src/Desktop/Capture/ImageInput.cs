@@ -31,18 +31,20 @@ namespace Shike
                 throw new InvalidDataException("请选择 PNG、JPG、BMP、GIF 或 TIFF 图片。");
 
             using (var input = File.OpenRead(path))
-            {
-                if (input.Length > MaxFileSize)
-                    throw new InvalidDataException("图片超过 32 MB，请裁剪后再试。");
-                if (input.Length == 0)
-                    throw new InvalidDataException("图片文件为空，请重新选择。");
+                return Decode(input);
+        }
 
-                // 先读尺寸，确认内存开销后再解码首帧。按相机记录的方向旋转照片。
-                var options = BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.IgnoreColorProfile;
-                var decoder = BitmapDecoder.Create(input, options, BitmapCacheOption.None);
-                var frame = decoder.Frames[0];
-                return Snapshot(frame, decoder is JpegBitmapDecoder);
-            }
+        internal static BitmapSource Decode(Stream input)
+        {
+            if (input.Length > MaxFileSize)
+                throw new InvalidDataException("图片超过 32 MB，请裁剪后再试。");
+            if (input.Length == 0)
+                throw new InvalidDataException("图片文件为空，请重新选择。");
+            input.Position = 0;
+            // 先读尺寸，确认内存开销后再解码首帧。按相机记录的方向旋转照片。
+            var options = BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.IgnoreColorProfile;
+            var decoder = BitmapDecoder.Create(input, options, BitmapCacheOption.None);
+            return Snapshot(decoder.Frames[0], decoder is JpegBitmapDecoder);
         }
 
         private static BitmapSource OrientPhoto(BitmapFrame frame)

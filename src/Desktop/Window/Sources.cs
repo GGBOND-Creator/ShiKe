@@ -28,7 +28,6 @@ namespace Shike
             notice = "";
             tiny = false;
             Reset("sources");
-            Fit();
             Bar("选取对话", Home);
             var rows = Stack();
             watchLabels.Clear();
@@ -191,7 +190,7 @@ namespace Shike
                         Save();
                         if (panel == "home")
                         {
-                            if (tab == 2 || !Data.Items.Any(p => p.Planned && !p.Done))
+                            if (tab != TodayTab && (tab == 2 || !Data.Items.Any(p => p.Planned && !p.Done)))
                                 tab = 1;
                             Home();
                         }

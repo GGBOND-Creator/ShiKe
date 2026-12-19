@@ -56,12 +56,14 @@ namespace Shike
                 ""date"":""DAY"",""time"":""15:00"",""minutes"":30,""remind"":15,""detail"":""""}]}"
                 .Replace("DAY", today.AddDays(1).ToString("yyyy-MM-dd")));
             win.Show();
+            var original = (win.Width, win.Height, win.Left, win.Top);
             try
             {
                 var input = NamedField(win, "日程对话");
                 input.Text = "明天的读书会改到下午三点";
                 Click(win, "发送");
                 PumpUntil(win, () => HasAction(win, "确认改期"));
+                Must(original == (win.Width, win.Height, win.Left, win.Top), "reply keeps frame and placement");
                 Must(book.Items.Single().At.Value.Hour == 9, "conversation does not change time until approved");
                 Shot(win, "chat");
                 foreach (double scale in new[] { 1.25, 1.5, 2 })
@@ -73,6 +75,7 @@ namespace Shike
                 Click(win, "确认改期");
                 Must(book.Items.Single().At.Value.Hour == 15, "change from home conversation");
                 Click(win, "收起 AI 对话");
+                Must(original == (win.Width, win.Height, win.Left, win.Top), "collapse keeps frame and placement");
                 Must(book.ShowAssistant == false && !HasAction(win, "发送"), "remember user collapse");
                 Click(win, "展开 AI 对话");
                 Must(book.ShowAssistant == true, "reopen chat");
@@ -86,6 +89,10 @@ namespace Shike
                 Must(book.Items.Count == 1, "multi preview does not commit");
                 Click(win, "写入日程");
                 Must(book.Items.Count == 3 && book.Items.Any(x => x.Title == "整理材料"), "commit half-year chat suggestions");
+                Click(win, "撤销");
+                Must(book.Items.Count == 1 && book.Items.Single().At.Value.Hour == 15, "undo AI batch in a single step");
+                Click(win, "撤销");
+                Must(book.Items.Single().At.Value.Hour == 9, "undo prior chat move separately");
             }
             finally { win.Close(); }
         }

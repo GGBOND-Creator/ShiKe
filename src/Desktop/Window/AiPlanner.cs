@@ -21,10 +21,10 @@ namespace Shike
             var span = selected ?? (preset != null ? chatSpan : panel == "calendar" ? calendarSpan : SpanKind.Week);
             if (back == null)
                 back = panel == "calendar" ? ShowCalendar : Home;
-            OpenWidePage("ai", 912, 590);
+            Reset("ai");
             Bar("AI 计划", back);
             var screen = new AiPlannerView(this, initial, back, preset, span);
-            ContentArea(screen.Layout.Space(22, 0, 22, 20));
+            ContentArea(screen.Layout.Space(16, 0, 16, 16));
         }
 
         // 每次打开页面创建独立的输入和预览。关闭页面后丢弃未确认的建议。
@@ -127,21 +127,8 @@ namespace Shike
                 right.Children.Add(bottom.Space(0, 12));
                 right.Children.Add(scroll);
 
-                var columns = new Grid();
-                columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(43, GridUnitType.Star) });
-                columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(57, GridUnitType.Star) });
-                columns.Children.Add(left.Space(0, 0, 21));
-                var divider = new Border
-                {
-                    BorderBrush = BrushOf(Soft),
-                    BorderThickness = new Thickness(1, 0, 0, 0),
-                    Child = right.Space(21)
-                };
-                Grid.SetColumn(divider, 1);
-                columns.Children.Add(divider);
-                return columns;
+                return ResponsivePair(left, right, 634, 18, true, .44);
             }
-
             private void ResetPreview()
             {
                 rangeHint.Text = PlanningHint(DateTime.Now, (SpanKind)range.SelectedIndex);
@@ -151,7 +138,7 @@ namespace Shike
                 results.Children.Clear();
                 results.Children.Add(Card(Stack(LabelText("先预览，再决定写入哪些日程", 14, Accent, true),
                     DescriptionText("AI 会把目标拆成任务。拾刻在本机检查时间冲突，遇到重复或排不下的事项会标出原因。", 13).Space(0, 9)),
-                    "#EFF7F5", 12, 18));
+                    Pale, 12, 18));
                 count.Text = "";
                 status.Text = goal.Text.Length > AiRequest.MaxInput ? "请把需求精简到 8000 字以内。" : "";
                 status.Foreground = BrushOf(Sun);
@@ -248,7 +235,7 @@ namespace Shike
                     LabelText($"{item.Category} · {item.Minutes} 分钟 · {alarm}", 12, Dim).Space(0, 4));
                 if (item.Note.Length > 0)
                     info.Children.Add(DescriptionText(item.Note, 12).Space(0, 6));
-                return Card(Split(check.Space(0, 5, 10), info, false), ready ? "#EDF7F4" : Sand, 11, 12);
+                return Card(Split(check.Space(0, 5, 10), info, false), ready ? Pale : Sand, 11, 12);
             }
 
             private void UpdateCount()
@@ -262,7 +249,8 @@ namespace Shike
             private void Write()
             {
                 var selected = choices.Where(pair => pair.Value.IsChecked == true).Select(pair => pair.Key).ToArray();
-                if (!batch.TryWrite(desk.Data, selected, DateTime.Now, desk.Save, out var message))
+                var change = desk.history.Begin(desk.Data, "AI 计划");
+                if (!batch.TryWrite(desk.Data, selected, DateTime.Now, () => change.Commit(desk.Save), out var message))
                 {
                     ShowPreview();
                     foreach (var pair in choices)
@@ -273,7 +261,7 @@ namespace Shike
                 }
                 var first = selected.Min(p => p.Start.Value.Date);
                 desk.calendarDate = first;
-                desk.tab = 0;
+                desk.tab = desk.PreferredTab;
                 desk.calendarFeedback = message;
                 if (desk.pendingChat == batch)
                 {

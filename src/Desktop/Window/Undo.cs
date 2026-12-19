@@ -16,7 +16,7 @@ namespace Shike
 
         private Button UndoButton()
         {
-            undoButton = ButtonFor("撤销", Row(Glyph("\uE7A7", 13, Accent).Space(0, 0, 5),
+            undoButton = ButtonFor("撤销", Row(Glyph(Symbol.Undo, 13, Accent).Space(0, 0, 5),
                 LabelText("撤销", 12, Accent, true)), UndoSchedule, Pale, 28, 7);
             UpdateUndoButton();
             return undoButton;

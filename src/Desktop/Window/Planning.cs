@@ -110,7 +110,7 @@ namespace Shike
             if (changes.Count == 0)
                 content.Children.Add(DescriptionText("没有需要改动的事项。新建任务时选择「找空档」，或导入带日期的 Markdown 计划。").Space(0, 10));
 
-            var apply = ActionButton("确认安排", "\uE73E", () =>
+            var apply = ActionButton("确认安排", Symbol.Check, () =>
             {
                 var change = history.Begin(Data, "自动排程");
                 if (!Scheduler.TryApply(Data, changes, DateTime.Now, out string message, span))
@@ -126,7 +126,7 @@ namespace Shike
                 ShowCalendar();
             }, true, 39);
             apply.IsEnabled = ready > 0;
-            DockIn(Equal(ActionButton("返回日历", "", ShowCalendar).Space(0, 0, 7), apply).Space(17, 10, 17, 15), Dock.Bottom);
+            DockIn(Equal(ActionButton("返回日历", Symbol.None, ShowCalendar).Space(0, 0, 7), apply).Space(17, 10, 17, 15), Dock.Bottom);
             ContentArea(Scroll(content.Space(17, 3, 17, 10)));
         }
 
@@ -144,7 +144,7 @@ namespace Shike
             }
 
             var note = DescriptionText("", 12, Sun);
-            var confirm = ActionButton("保存时段", "\uE73E", () =>
+            var confirm = ActionButton("保存时段", Symbol.Check, () =>
             {
                 for (int i = 0; i < 7; i++)
                 {

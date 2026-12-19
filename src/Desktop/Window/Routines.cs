@@ -19,7 +19,7 @@ namespace Shike
             text.TextChanged += (s, e) => routineText = text.Text;
             AutomationProperties.SetName(text, "周期要求");
             var error = DescriptionText("", 12, Sun);
-            var identify = ActionButton("识别并核对", "", () =>
+            var identify = ActionButton("识别并核对", Symbol.None, () =>
             {
                 if (string.IsNullOrWhiteSpace(text.Text))
                 {
@@ -36,7 +36,7 @@ namespace Shike
                 proposed.Lead = 0;
                 Edit(proposed, backToCalendar: true);
             }, true);
-            var manual = ActionButton("手动添加", "\uE710", () =>
+            var manual = ActionButton("手动添加", Symbol.Add, () =>
                 Edit(new Plan { Pattern = Repeat.Weekly }, backToCalendar: true));
             var actions = Row(identify, manual.Space(7));
             var form = Stack(LabelText("添加长期安排", 16, Ink, true),
@@ -64,7 +64,7 @@ namespace Shike
                 PlaceLine(seed),
                 LabelText($"{frequency} {seed.At:HH:mm} · {seed.Minutes} 分钟 · {alarm}", 13, Accent).Space(0, 5),
                 LabelText(next == null ? "近期没有待办" : "下一次  " + When(next.At), 12, Dim).Space(0, 5));
-            var skip = ActionButton("跳过一次", "", () =>
+            var skip = ActionButton("跳过一次", Symbol.None, () =>
             {
                 if (!Confirm($"跳过 {When(next.At)} 的「{seed.Title}」？其他日期保持不变。"))
                     return;
@@ -74,7 +74,7 @@ namespace Shike
                 Routines();
             });
             skip.IsEnabled = next != null;
-            var edit = ActionButton("修改后续", "", () =>
+            var edit = ActionButton("修改后续", Symbol.None, () =>
             {
                 DateTime start = ScheduleSeries.Dates(seed, DateTime.Today, 8).FirstOrDefault(t => t > DateTime.Now);
                 var replacement = new Plan

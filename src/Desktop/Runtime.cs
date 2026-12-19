@@ -3,6 +3,7 @@ using System.Linq;
 using System.IO;
 using System.Media;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Interop;
@@ -65,13 +66,39 @@ namespace Shike
         bool hotkey;
         const int HotId = 0x4055;
         readonly Dictionary<string, Window> alarms = new Dictionary<string, Window>();
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint ExtractIconEx(string file, int index, IntPtr large, out IntPtr small, uint count);
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr handle);
+
+        // 托盘和桌面快捷方式的图标尺寸不同。直接从 EXE 取小图，避免先放大再缩小。
+        internal static System.Drawing.Icon TrayIcon()
+        {
+            string file = Assembly.GetExecutingAssembly().Location;
+            ExtractIconEx(file, 0, IntPtr.Zero, out var handle, 1);
+            if (handle == IntPtr.Zero)
+                return System.Drawing.Icon.ExtractAssociatedIcon(file);
+            try
+            {
+                using (var icon = System.Drawing.Icon.FromHandle(handle))
+                    return (System.Drawing.Icon)icon.Clone();
+            }
+            finally
+            {
+                DestroyIcon(handle);
+            }
+        }
+
         public void Start(EventWaitHandle signal)
         {
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("显示拾刻", null, (s, e) => Reveal());
             menu.Items.Add("暂停所有对话", null, (s, e) => { foreach (var w in watches) { w.Paused = true; w.State = "已暂停"; } if (panel == "sources") Sources(); else UpdateStatus(); });
             menu.Items.Add("退出拾刻", null, (s, e) => Close());
-            tray = new Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location), Text = "拾刻 · 桌面日程", Visible = true, ContextMenuStrip = menu };
+            var trayIcon = TrayIcon();
+            tray = new Forms.NotifyIcon { Icon = trayIcon, Text = "拾刻 · 桌面日程", Visible = true, ContextMenuStrip = menu };
             tray.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) Reveal(); };
             tray.BalloonTipClicked += (s, e) => { if (panel == "home") { tiny = false; tab = 1; Home(); Fit(); } Reveal(); };
             hwnd = new WindowInteropHelper(this).Handle;
@@ -115,6 +142,7 @@ namespace Shike
                     WindowCapture.UnregisterHotKey(hwnd, HotId);
                 tray.Visible = false;
                 tray.Dispose();
+                trayIcon.Dispose();
                 menu.Dispose();
                 Save();
             };
@@ -193,9 +221,14 @@ namespace Shike
                 Title = "拾刻提醒",
                 FontFamily = TextFace
             };
+            AlignToDisplay(popup);
+            SetTextQuality(popup, true);
+            popup.Resources.MergedDictionaries.Add(ControlStyles);
+            popup.Resources[KeyLight] = BrushOf(KeyLight);
+            popup.Resources[Accent] = BrushOf(Accent);
             var hint = preview ? "提醒预览" : kind == TimerRules.Advance ? "即将开始"
                 : kind == TimerRules.Snoozed ? "再次提醒" : "到时间了";
-            var top = Split(Row(Mark(22).Space(0, 0, 7), LabelText(hint, 13, Accent, true), LabelText(When(p.At), 12, Dim).Space(8)), Small("关闭", "\uE711", popup.Close));
+            var top = Split(Row(Mark(22).Space(0, 0, 7), LabelText(hint, 13, Accent, true), LabelText(When(p.At), 12, Dim).Space(8)), Small("关闭", Symbol.Close, popup.Close));
             var title = DescriptionText(p.Title, 16, Ink);
             title.FontWeight = FontWeights.SemiBold;
             title.MaxHeight = 78;
@@ -218,8 +251,8 @@ namespace Shike
                     RefreshConversation();
                 }
             }
-            var delay = ActionButton("稍后 10 分钟", "", () => Respond(false));
-            var done = ActionButton("完成", "\uE73E", () => Respond(true), true);
+            var delay = ActionButton("稍后 10 分钟", Symbol.None, () => Respond(false));
+            var done = ActionButton("完成", Symbol.Check, () => Respond(true), true);
             var content = Card(Stack(top, Stack(title, PlaceLine(p)).Space(0, 10, 0, 13),
                 Equal(delay.Space(0, 0, 5), done.Space(4))), "White", 13, 14).Space(8, 8, 8, 8);
             content.BorderBrush = BrushOf(Outline);

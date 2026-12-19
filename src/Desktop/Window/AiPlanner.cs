@@ -71,8 +71,8 @@ namespace Shike
                     Foreground = BrushOf(Ink),
                     VerticalContentAlignment = VerticalAlignment.Center
                 };
-                generate = ActionButton("生成计划", "", GenerateOrCancel, true, 39);
-                write = ActionButton("写入日程", "\uE73E", Write, true, 39);
+                generate = ActionButton("生成计划", Symbol.None, GenerateOrCancel, true, 39);
+                write = ActionButton("写入日程", Symbol.Check, Write, true, 39);
                 scroll = Scroll(results);
                 Layout = BuildLayout();
 

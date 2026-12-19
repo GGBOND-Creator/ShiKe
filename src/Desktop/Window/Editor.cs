@@ -105,7 +105,7 @@ namespace Shike
 
             var feedback = DescriptionText("", 12, Sun);
             string submitLabel = replacing != null ? "更新后续" : item.Planned ? "保存修改" : "确认提醒";
-            var submit = ActionButton(submitLabel, "\uE73E", SaveForm, true, 38);
+            var submit = ActionButton(submitLabel, Symbol.Check, SaveForm, true, 38);
             void UpdateMode()
             {
                 bool find = !item.Planned && method.SelectedIndex == 1;
@@ -249,7 +249,7 @@ namespace Shike
                 back();
             }
 
-            var cancel = ActionButton(!exists ? "取消" : draft ? "忽略" : occurrence ? "跳过本次" : "删除", "", () =>
+            var cancel = ActionButton(!exists ? "取消" : draft ? "忽略" : occurrence ? "跳过本次" : "删除", Symbol.None, () =>
             {
                 if (exists)
                 {

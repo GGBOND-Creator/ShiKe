@@ -46,10 +46,7 @@ namespace Shike
             ShowInTaskbar = false;
             Title = "拾刻 · 桌面日程";
             FontFamily = TextFace;
-            UseLayoutRounding = true;
-            SnapsToDevicePixels = true;
-            TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
-            TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
+            AlignToDisplay(this);
             WindowStartupLocation = WindowStartupLocation.Manual;
             SizeForMode(false);
             var work = SystemParameters.WorkArea;
@@ -72,7 +69,7 @@ namespace Shike
                 IsHitTestVisible = false
             };
             shadow.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { Source = surface });
-            shadow.Effect = new DropShadowEffect { Color = Color.FromRgb(12, 41, 51), Opacity = .19, BlurRadius = 14, ShadowDepth = 3, Direction = 270 };
+            shadow.Effect = new DropShadowEffect { Color = Color.FromRgb(8, 29, 47), Opacity = .25, BlurRadius = 12, ShadowDepth = 3, Direction = 270 };
             var layers = new Grid();
             layers.Children.Add(shadow);
             layers.Children.Add(surface);
@@ -186,10 +183,10 @@ namespace Shike
         }
         void Bar(string title, Action back = null, UIElement extra = null)
         {
-            var brand = back == null ? Row(Mark(25), LabelText("拾刻", 16, Ink, true).Space(8, 0)) : Row(Small("返回", "\uE72B", back), LabelText(title, 15, Ink, true).Space(6));
+            var brand = back == null ? Row(Mark(25), LabelText("拾刻", 16, Ink, true).Space(7, 0)) : Row(Small("返回", Symbol.Back, back), LabelText(title, 15, Ink, true).Space(6));
             var drag = Card(brand);
             Drag(drag);
-            var pin = Small(Data.Pin ? "取消置顶" : "置顶", "\uE718", () =>
+            var pin = Small(Data.Pin ? "取消置顶" : "置顶", Symbol.Pin, () =>
             {
                 Data.Pin = !Data.Pin;
                 Topmost = Data.Pin;
@@ -202,15 +199,15 @@ namespace Shike
             UIElement tools;
             if (back == null)
             {
-                var label = Row(Glyph("\uE787", 13, Accent).Space(0, 0, 5), LabelText("日历", 12, Accent, true));
+                var label = Row(Glyph(Symbol.Calendar, 13, Accent).Space(0, 0, 5), LabelText("日历", 12, Accent, true));
                 tools = Row(ButtonFor("AI 计划", LabelText("AI 计划", 12, "White", true),
-                    () => OpenAiPlanner(), Accent, 30).Space(0, 0, 5),
-                    ButtonFor("日历", label, OpenCalendar, Pale, 30).Tool("周、月、年计划").Space(0, 0, 6),
-                    pin, Small("收起", "\uE70E", ToggleCompact).Space(4),
-                    Small("隐藏到托盘", "\uE921", Hide).Tool("隐藏到托盘，提醒仍会响").Space(2));
+                    () => OpenAiPlanner(), Accent, 30, 8).Space(0, 0, 5),
+                    ButtonFor("日历", label, OpenCalendar, Pale, 30, 8).Tool("周、月、年计划").Space(0, 0, 6),
+                    pin, Small("收起", Symbol.Up, ToggleCompact).Space(4),
+                    Small("隐藏到托盘", Symbol.Minimize, Hide).Tool("隐藏到托盘，提醒仍会响").Space(2));
             }
             else
-                tools = Row(extra, Small("关闭此页", "\uE711", back));
+                tools = Row(extra, Small("关闭此页", Symbol.Close, back));
             DockIn(Split(drag, tools).Space(back == null ? 17 : 10, 12, 11, 10), Dock.Top);
         }
         void ToggleCompact()
@@ -239,31 +236,29 @@ namespace Shike
                 var line = LabelText(p == null ? (c > 0 ? c + " 条待确认" : "暂时没有日程") : When(p.At) + "   " + p.Title, 13, Ink, true);
                 var drag = Card(Split(Mark(24).Space(0, 0, 9), line, false));
                 Drag(drag);
-                ContentArea(Split(drag, Row(Small("展开", "\uE70D", ToggleCompact), Small("隐藏到托盘", "\uE921", Hide))).Space(13, 0, 9));
+                ContentArea(Split(drag, Row(Small("展开", Symbol.Down, ToggleCompact), Small("隐藏到托盘", Symbol.Minimize, Hide))).Space(13, 0, 9));
                 return;
             }
             Bar("");
             date = LabelText("", 19, Ink, true);
-            clock = LabelText("", 14, Dim);
+            clock = LabelText("", 15, Dim, true);
             clock.FontFamily = new FontFamily("Segoe UI");
-            clock.FontSize = 15;
             clock.ToolTip = "跟随 Windows 系统时间";
             var handle = Card(Split(date, clock));
             var headline = Split(handle, UndoButton().Space(10)).Space(17, 1, 16, 7);
             Drag(handle);
             DockIn(headline, Dock.Top);
-            var tabs = Equal(Tab("今日执行", TodayTab), Tab("日程", 0), Tab("待确认", 1), Tab("已完成", 2)).Space(11, 0, 11, 0);
-            DockIn(tabs, Dock.Top);
-            DockIn(Line().Space(16, 0, 16), Dock.Top);
-            status = LabelText("", 11, Dim);
-            var chevron = Glyph("\uE76C", 10, Dim).Space(4);
-            var stateBtn = ButtonFor("管理对话", Row(Glyph("\uE8F2", 13, Accent).Space(0, 0, 5), status, chevron), Sources, "Transparent", 27, 3);
+            var tabs = Equal(Tab("今日执行", TodayTab), Tab("日程", 0), Tab("待确认", 1), Tab("已完成", 2));
+            DockIn(Well(tabs, 11, 2).Space(15, 0, 15), Dock.Top);
+            status = LabelText("", 12, Dim);
+            var chevron = Glyph(Symbol.Right, 10, Dim).Space(4);
+            var stateBtn = ButtonFor("管理对话", Row(Glyph(Symbol.Message, 13, Accent).Space(0, 0, 5), status, chevron), Sources, "Transparent", 27, 3);
             stateBtn.HorizontalAlignment = HorizontalAlignment.Left;
-            var settings = Small("提醒设置", "\uE713", Settings).Tool("外观、提醒与 AI 设置");
+            var settings = Small("提醒设置", Symbol.Settings, Settings).Tool("外观、提醒与 AI 设置");
             var controls = Equal(
-                HomeAction("导入消息", "\uE8C8", Paste).Tool("粘贴文字或截图  Ctrl + Alt + D").Space(0, 0, 4),
-                HomeAction("导入图片", "\uE8B9", ChooseImage).Tool("选择图片，也可以拖放到浮窗").Space(3, 0, 3),
-                HomeAction("添加", "\uE710", () => Edit(new Plan()), true).Space(4));
+                HomeAction("导入消息", Symbol.Copy, Paste).Tool("粘贴文字或截图  Ctrl + Alt + D").Space(0, 0, 4),
+                HomeAction("导入图片", Symbol.Photo, ChooseImage).Tool("选择图片，也可以拖放到浮窗").Space(3, 0, 3),
+                HomeAction("添加", Symbol.Add, () => Edit(new Plan()), true).Space(4));
             var options = Split(stateBtn, Row(ChatToggle(), settings.Space(3))).Space(0, 4);
             DockIn(HomeTools(controls, options), Dock.Bottom);
             OnPaneSize(size =>
@@ -289,7 +284,7 @@ namespace Shike
                 var help = LabelText(hint, 12, Dim).Middle().Space(0, 6);
                 var action = watches.Count == 0 ? "选取对话" : "查看对话";
                 var select = tab == 2 ? null : ButtonFor(action,
-                    Row(Glyph("\uE722", 14, Accent).Space(0, 0, 6), LabelText(action, 13, Accent, true)),
+                    Row(Glyph(Symbol.SelectArea, 14, Accent).Space(0, 0, 6), LabelText(action, 13, Accent, true)),
                     Sources, Pale, 34, 14).Middle().Space(0, 12);
                 var center = Stack(art, caption, help, select);
                 center.VerticalAlignment = VerticalAlignment.Center;
@@ -319,7 +314,7 @@ namespace Shike
                     }
                     entries.Children.Add(Item(p));
                 }
-                ContentArea(Scroll(entries.Space(12, 0, 12, 12)));
+                ContentArea(Scroll(entries.Space(15, 0, 15, 12)));
             }
         }
         public void RefreshTime()
@@ -405,12 +400,14 @@ namespace Shike
             string ink = tab == i ? Accent : Dim;
             var inside = Row(LabelText(text, 13, ink, tab == i));
             if (n > 0)
-                inside.Children.Add(Card(LabelText(n > 99 ? "99+" : n.ToString(), 10, i == 1 ? Sun : ink, true), i == 1 ? Sand : Soft, 6, 2).Space(3));
-            var shell = Card(inside.Middle());
-            shell.Padding = new Thickness(0, 6, 0, 8);
-            shell.BorderThickness = new Thickness(0, 0, 0, 2);
-            shell.BorderBrush = BrushOf(tab == i ? Accent : "Transparent");
-            return ButtonFor(text, shell, () =>
+            {
+                var count = LabelText(n > 99 ? "99+" : n.ToString(), 11, i == 1 ? Sun : ink, true);
+                var badge = Card(count.Middle(), i == 1 ? Sand : tab == i ? Pale : Soft, 9);
+                badge.MinWidth = badge.Height = 18;
+                badge.Padding = new Thickness(3, 0, 3, 0);
+                inside.Children.Add(badge.Space(3));
+            }
+            return ButtonFor(text, inside, () =>
             {
                 tab = i;
                 if ((i == TodayTab || i == 0) && Data.PreferToday != (i == TodayTab))
@@ -419,7 +416,7 @@ namespace Shike
                     Save();
                 }
                 Home();
-            }, "Transparent", 38, 0);
+            }, tab == i ? Raised : "Transparent", 32, 0);
         }
         static string Day(DateTime dt)
         {
@@ -430,26 +427,32 @@ namespace Shike
         Border Item(Plan p)
         {
             var draft = !p.Planned && !p.Done;
-            var txt = LabelText(p.Title, 14, p.Done ? Dim : Ink, true);
+            var txt = LabelText(p.Title, 15, p.Done ? Dim : Ink, true);
             if (p.Done)
                 txt.TextDecorations = TextDecorations.Strikethrough;
-            var t = LabelText(p.At.HasValue ? p.At.Value.ToString("HH:mm") : "待定", 14, draft ? Sun : p.At < DateTime.Now && !p.Done ? Sun : Accent, true);
+            string timeColor = draft || (p.At < DateTime.Now && !p.Done) ? Sun : Accent;
+            var t = LabelText(p.At.HasValue ? p.At.Value.ToString("HH:mm") : "待定", 14, timeColor, true);
             string flag = p.Snooze.HasValue ? "已延后 · " : "";
             if (p.Pattern != Repeat.Once)
                 flag += ScheduleSeries.Label(p.Pattern) + " · ";
             if (draft)
                 flag = (p.Flag != "" ? p.Flag : "待确认") + " · ";
-            var sub = LabelText($"{flag}{p.Minutes} 分钟 · {p.Category} · {p.Source}", 11, Dim);
+            var sub = LabelText($"{flag}{p.Minutes} 分钟 · {p.Category} · {p.Source}", 12, Dim);
             var body = Stack(Split(t.Space(0, 0, 10), txt, false), PlaceLine(p), sub.Space(0, 4)).Space(0, 7, 0, 7);
             var content = ButtonFor("查看 " + p.Title, body, () => Edit(p), "Transparent", -1, 4);
             content.Tool(ItemDescription(p));
             content.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            var icon = draft ? Small("核对提醒", "\uE70F", () => Edit(p), Sun)
-                : Small(p.Done ? "恢复任务" : "完成任务", p.Done ? "\uE73E" : "\uE739",
-                    () => ToggleDone(p), p.Done ? Accent : Dim);
+            var icon = draft ? Small("核对提醒", Symbol.Edit, () => Edit(p), Sun)
+                : Small(p.Done ? "恢复任务" : "完成任务", p.Done ? Symbol.Check : Symbol.Circle,
+                    () => ToggleDone(p), timeColor);
             var row = Split(icon.Space(0, 0, 3), content, false);
-            var box = Card(row, draft ? Sand : Pale, 10, 4).Space(0, 2, 0, 4);
-            return box;
+            var face = Card(row, draft ? Sand : p.Done ? Inset : Raised, 11, 5);
+            face.BorderBrush = BrushOf(Soft);
+            face.BorderThickness = new Thickness(1);
+            // 长列表只用窄底边表达纸张厚度，避免每条日程都有模糊效果。
+            var paper = Card(face, KeyEdge, 11);
+            paper.Padding = new Thickness(0, 0, 0, 1);
+            return paper.Space(0, 2, 0, 6);
         }
         private void ToggleDone(Plan item)
         {
@@ -466,15 +469,15 @@ namespace Shike
             Bar("提醒设置", Home);
             var sound = new CheckBox { Content = "提醒时播放系统提示音", IsChecked = Data.Sound, FontSize = 14, Foreground = BrushOf(Ink) };
             sound.Click += (s, e) => { Data.Sound = sound.IsChecked == true; Save(); };
-            ContentArea(Scroll(Stack(ActionButton("外观设置", "\uE790", Appearance).Space(0, 4, 0, 4),
+            ContentArea(Scroll(Stack(ActionButton("外观设置", Symbol.Palette, Appearance).Space(0, 4, 0, 4),
              sound.Space(0, 12, 0, 12),
              DescriptionText("时间跟随这台电脑。隐藏到托盘后仍会检查日程，电脑休眠或退出拾刻时不会响铃。"),
-             ActionButton("预览提醒", "\uE7ED", () => ShowAlarm(new Plan { Title = "这是提醒预览", At = DateTime.Now }, 2, true)).Space(0, 12),
-             ActionButton("AI 接口设置", "\uE713", () => OpenConnections(Settings)).Space(0, 9),
-             ActionButton("恢复默认窗口大小", "\uE777", RestoreWindowSizes).Space(0, 9),
+             ActionButton("预览提醒", Symbol.Bell, () => ShowAlarm(new Plan { Title = "这是提醒预览", At = DateTime.Now }, 2, true)).Space(0, 12),
+             ActionButton("AI 接口设置", Symbol.Settings, () => OpenConnections(Settings)).Space(0, 9),
+             ActionButton("恢复默认窗口大小", Symbol.Restore, RestoreWindowSizes).Space(0, 9),
              Line().Space(0, 16, 0, 14), LabelText("隐私与存储", 14, Ink, true),
              DescriptionText("只在框选后按需识别画面。图片不存盘，待办和对应文字片段加密保存在当前 Windows 用户目录。退出软件即解除对话绑定。").Space(0, 7),
-             ActionButton("退出拾刻", "\uE8AC", Close).Space(0, 18)).Space(19, 0, 19, 10)));
+             ActionButton("退出拾刻", Symbol.Exit, Close).Space(0, 18)).Space(19, 0, 19, 10)));
         }
     }
 }

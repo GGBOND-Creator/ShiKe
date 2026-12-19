@@ -112,7 +112,7 @@ namespace Shike
 
         private static bool IconToolbar(Size size) => size.Height < 412 && size.Width < 618;
 
-        private Button HomeAction(string name, string icon, Action action, bool primary = false)
+        private Button HomeAction(string name, Symbol icon, Action action, bool primary = false)
         {
             var tint = primary ? "White" : Ink;
             var label = LabelText(name, 13, tint, true).Space(6);

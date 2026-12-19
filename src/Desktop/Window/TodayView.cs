@@ -54,14 +54,17 @@ namespace Shike
             var phase = today.Current != null ? "进行中" : today.Next != null ? "下一项" :
                 today.Overdue.Any() ? "待收尾" : "今天";
             var total = LabelText($"已完成 {today.Completed} / {today.Total}", 12, Dim, true);
-            var dot = Card(null, Accent, 4);
-            dot.Width = dot.Height = 7;
-            var heading = Row(dot.Space(0, 0, 7),
+            var dot = Card(null, radius: 5);
+            dot.Background = BrushOf(Accent);
+            dot.Width = dot.Height = 8;
+            var indicator = Card(dot, TrackColor, 7, 2);
+            indicator.VerticalAlignment = VerticalAlignment.Center;
+            var heading = Row(indicator.Space(0, 0, 7),
                 LabelText(phase, 13, Accent, true));
             Action<DateTime> tick = null;
             var focus = today.Current ?? today.Next;
             if (!hideHeading || focus == null)
-                body.Children.Add(Split(heading, total).Space(2, 11, 2, 8));
+                body.Children.Add(Split(heading, total).Space(2, 12, 2, 8));
             if (focus != null)
             {
                 body.Children.Add(FocusCard(focus, today, compact, hideHeading, out tick));
@@ -80,7 +83,15 @@ namespace Shike
                     empty.Children.Add(LabelText(Day(future.At.Value), 13, Accent, true).Space(0, 6));
                     empty.Children.Add(TodayLine(future, false));
                 }
-                body.Children.Add(Card(empty, Pale, 13, 15));
+                if (future == null && !compact)
+                {
+                    empty.Children.Insert(0, Art().Middle().Space(0, 4, 0, 8));
+                    foreach (FrameworkElement child in empty.Children)
+                        child.Middle();
+                    body.Children.Add(empty);
+                }
+                else
+                    body.Children.Add(Lift(Card(empty, Raised, 13, 15)).Space(0, 1, 0, 5));
             }
             AddSection("已过时间 · 未完成", today.Overdue, true);
             return tick;
@@ -108,8 +119,8 @@ namespace Shike
             var open = ButtonFor("查看 " + item.Title, content, () => Edit(item), "Transparent", -1, 2);
             open.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             open.Tool(ItemDescription(item) + "\n点击修改时间与详情");
-            var action = late ? Small("完成 " + item.Title, "\uE739", () => ToggleDone(item), Sun) :
-                Small("调整 " + item.Title, "\uE76C", () => Edit(item));
+            var action = late ? Small("完成 " + item.Title, Symbol.Circle, () => ToggleDone(item), Sun) :
+                Small("调整 " + item.Title, Symbol.Right, () => Edit(item));
             return Split(open, action);
         }
 
@@ -119,30 +130,59 @@ namespace Shike
             DateTime start = item.At.Value;
             DateTime end = start.AddMinutes(item.Minutes);
             string range = $"{start:HH:mm} – " + (end.Date == start.Date ? "" : "次日 ") + $"{end:HH:mm}";
-            var remaining = LabelText("", compact ? 12 : 14, Accent, true);
-            var title = LabelText(item.Title, compact ? 15 : 19, Ink, true);
-            var time = Split(compact ? title : LabelText(range, 13, Dim, true), remaining.Space(5));
-            string place = string.IsNullOrWhiteSpace(item.Location) ? "" : " · " + item.Location;
-            FrameworkElement info;
+            var remaining = LabelText("", compact ? 12 : 15, DialLight, true);
+            var title = LabelText(item.Title, compact ? 15 : 20, "White", true);
+            var percent = LabelText("", compact ? 11 : 17, "White", true);
+            var content = Stack();
+            Button Details(FrameworkElement info)
+            {
+                var button = ButtonFor("查看 " + item.Title, info,
+                    () => Edit(item), "Transparent", -1, 0).Tool(ItemDescription(item));
+                button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                return button;
+            }
+
+            Action<double> drawProgress;
             if (compact)
-                info = Split(LabelText(range + place, 11, Dim),
-                    LabelText(hideHeading ? $"已完成 {today.Completed} / {today.Total}" : "", 11, Dim).Space(4));
+            {
+                string place = string.IsNullOrWhiteSpace(item.Location) ? "" : " · " + item.Location;
+                var info = Split(LabelText(range + place, 11, DialText),
+                    LabelText(hideHeading ? $"已完成 {today.Completed} / {today.Total}" : "", 11, DialText).Space(4));
+                content.Children.Add(Details(Stack(Split(title, remaining.Space(5)), info)));
+                var bar = Card(null, DialLight, 3);
+                bar.HorizontalAlignment = HorizontalAlignment.Left;
+                var track = Card(bar, "#36FFFFFF", 3);
+                track.Height = 5;
+                double progress = 0;
+                track.SizeChanged += (s, e) => bar.Width = e.NewSize.Width * progress;
+                if (active)
+                    content.Children.Add(Split(track, percent.Space(8)));
+                drawProgress = value =>
+                {
+                    progress = value;
+                    bar.Width = track.ActualWidth * progress;
+                    AutomationProperties.SetName(track, "已用时间 " + percent.Text);
+                };
+            }
             else
-                info = Stack(title, PlaceLine(item));
-            var details = ButtonFor("查看 " + item.Title, info,
-                () => Edit(item), "Transparent", -1, 0).Tool(ItemDescription(item));
-            details.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            var content = Stack(time, compact ? details : details.Space(0, 5, 0, 6));
-            var percent = LabelText("", 12, Accent, true);
-            var bar = Card(null, radius: 4);
-            bar.Background = BrushOf(Accent);
-            bar.Height = 6;
-            bar.HorizontalAlignment = HorizontalAlignment.Left;
-            var track = Card(bar, TrackColor, 4);
-            double progress = 0;
-            track.SizeChanged += (s, e) => bar.Width = e.NewSize.Width * progress;
-            if (active)
-                content.Children.Add(Split(track, percent.Space(10)));
+            {
+                var dial = new ScheduleDial(active ? (DateTime?)null : start);
+                var gauge = new Grid();
+                gauge.Children.Add(dial);
+                if (active)
+                    gauge.Children.Add(percent.Middle());
+                else
+                    AutomationProperties.SetName(gauge, "开始时间 " + start.ToString("HH:mm"));
+                var hours = Row(Glyph(Symbol.Clock, 14, DialText).Space(0, 0, 5), LabelText(range, 13, DialText, true));
+                var info = Stack(hours, title.Space(0, 5), PlaceLine(item, DialText, DialText), remaining.Space(0, 7));
+                info.VerticalAlignment = VerticalAlignment.Center;
+                content.Children.Add(Split(Details(info), gauge.Space(6)));
+                drawProgress = value =>
+                {
+                    dial.Progress = value;
+                    AutomationProperties.SetName(gauge, "已用时间 " + percent.Text);
+                };
+            }
             tick = now =>
             {
                 var delta = (active ? end : start) - now;
@@ -152,13 +192,12 @@ namespace Shike
                 remaining.Text = active ? "剩余 " + length : length + " 后开始";
                 if (!active)
                     return;
-                progress = today.Progress(now);
-                bar.Width = track.ActualWidth * progress;
+                double progress = today.Progress(now);
                 percent.Text = (int)(100 * progress) + "%";
-                AutomationProperties.SetName(track, "已用时间 " + percent.Text);
+                drawProgress(progress);
             };
 
-            var feedback = DescriptionText("", 12, Sun);
+            var feedback = DescriptionText("", 12, DialHand);
             feedback.Visibility = Visibility.Collapsed;
             void Delay()
             {
@@ -174,15 +213,20 @@ namespace Shike
                 feedback.Text = result;
                 feedback.Visibility = Visibility.Visible;
             }
-            var complete = ActionButton("完成", "\uE73E", () => ToggleDone(item), true, 34);
-            var delay = ButtonFor("推迟 10 分钟", LabelText("+10 分钟", 13, Ink, true), Delay, Raised, 34, 2)
+            var complete = ButtonFor("完成", Row(Glyph(Symbol.Check, 15, Solid).Space(0, 0, 5),
+                LabelText("完成", 13, Solid, true)), () => ToggleDone(item), Raised, 35, 2);
+            complete.Background = System.Windows.Media.Brushes.White;
+            var delay = ButtonFor("推迟 10 分钟", LabelText("+10 分钟", 13, "White", true), Delay, "#26FFFFFF", 35, 2)
                 .Tool(active ? "从现在起推迟 10 分钟，保留完整时长" : "向后移动 10 分钟，仅改本次");
-            var edit = ButtonFor("重新安排", LabelText("重新安排", 13, Ink, true), () => Edit(item), Raised, 34, 2);
+            var edit = ButtonFor("重新安排", LabelText("重新安排", 13, "White", true), () => Edit(item), "#26FFFFFF", 35, 2);
             if (compact)
                 complete.Height = delay.Height = edit.Height = 28;
             content.Children.Add(Equal(complete.Space(0, 0, 4), delay.Space(2, 0, 2), edit.Space(4)).Space(0, compact ? 3 : 9));
             content.Children.Add(feedback.Space(0, 5));
-            return Card(content, Pale, 14, compact ? 6 : 13).Space(0, compact ? 4 : 0);
+            var face = Card(content, DialPanel, 15, compact ? 6 : 13);
+            face.BorderThickness = new Thickness(1);
+            face.BorderBrush = BrushOf(KeyLight);
+            return Lift(face, true).Space(0, compact ? 3 : 0, 0, 5);
         }
 
         private bool MoveOnce(Plan item, DateTime start, DateTime now, out string message)

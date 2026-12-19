@@ -2,7 +2,6 @@ using System;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Markup;
 using static Shike.StyleKit;
 
 namespace Shike
@@ -13,15 +12,13 @@ namespace Shike
         {
             SetPalette(Data.DarkMode, Data.ThemeIndex);
             if (Resources.MergedDictionaries.Count == 0)
-            {
-                using (var template = typeof(Desk).Assembly.GetManifestResourceStream("Shike.Controls"))
-                    Resources.MergedDictionaries.Add((ResourceDictionary)XamlReader.Load(template));
-            }
-            foreach (string key in new[] { Ink, Dim, Paper, Raised, Soft, Outline, Pale, Accent, Inset })
+                Resources.MergedDictionaries.Add(ControlStyles);
+            foreach (string key in new[] { Ink, Dim, Paper, Raised, Soft, Outline, Pale, Accent, Inset, KeyLight, Recess, KeyFace })
                 Resources[key] = BrushOf(key);
-            surface.Background = BrushOf(Paper);
-            surface.BorderBrush = BrushOf(Soft);
+            surface.Background = BrushOf(Shell);
+            surface.BorderBrush = BrushOf(Rim);
             Opacity = Data.OpacityPercent >= 75 && Data.OpacityPercent <= 100 ? Data.OpacityPercent / 100.0 : 1;
+            SetTextQuality(surface, Opacity == 1);
         }
 
         private void Appearance()
@@ -37,18 +34,18 @@ namespace Shike
                 Save();
                 Appearance();
             }
-            Button Mode(string name, string icon, bool dark)
+            Button Mode(string name, Symbol icon, bool dark)
             {
                 bool active = Data.DarkMode == dark;
                 string color = active ? "White" : Ink;
                 return ButtonFor(name, Row(Glyph(icon, 16, color).Space(0, 0, 8), LabelText(name, 13, color, true)),
                     () => Choose(dark, Data.ThemeIndex, Data.OpacityPercent), active ? Accent : Inset, 40);
             }
-            var modes = Equal(Mode("浅色", "\uE706", false).Space(0, 0, 4), Mode("深色", "\uE708", true).Space(4));
+            var modes = Equal(Mode("浅色", Symbol.Sun, false).Space(0, 0, 4), Mode("深色", Symbol.Moon, true).Space(4));
             Button SwatchButton(int i)
             {
                 bool active = ValidTheme(Data.ThemeIndex) == i;
-                var disk = Card(active ? Glyph("\uE73E", 12, "White").Middle() : null, "Transparent", 12);
+                var disk = Card(active ? Glyph(Symbol.Check, 12, "White").Middle() : null, "Transparent", 12);
                 disk.Background = Swatch(i);
                 disk.Width = disk.Height = 22;
                 var title = ThemeNames[i];
@@ -75,17 +72,22 @@ namespace Shike
             {
                 Data.OpacityPercent = (int)Math.Round(e.NewValue);
                 Opacity = Data.OpacityPercent / 100.0;
+                SetTextQuality(surface, Opacity == 1);
                 value.Text = Data.OpacityPercent + "%";
                 Save();
             };
-            var sample = Card(Stack(Split(LabelText("19:00   组会", 15, Ink, true), LabelText("30 分钟", 12, Accent, true)),
-                LabelText("外观预览  ·  科研楼 302", 12, Dim).Space(0, 5)), Pale, 12, 14);
+            var preview = Stack(LabelText("19:00 – 19:30", 13, DialText, true),
+                LabelText("组会", 18, "White", true).Space(0, 3),
+                Row(Glyph(Symbol.Location, 14, DialText), LabelText("科研楼 302", 12, DialText).Space(4)).Space(0, 3));
+            preview.VerticalAlignment = VerticalAlignment.Center;
+            var sample = Lift(Card(Split(preview, new ScheduleDial(DateTime.Today.AddHours(19), 76)),
+                DialPanel, 14, 13), true);
             var body = Stack(LabelText("明暗模式", 13, Dim, true), modes.Space(0, 8),
                 LabelText("主题色", 13, Dim, true).Space(0, 16), colors.Space(0, 8),
                 Split(LabelText("窗口不透明度", 13, Dim, true), value).Space(0, 18),
-                slider.Space(0, 9), sample.Space(0, 14));
-            var reset = ActionButton("恢复默认", "", () => Choose(false, 0, 100));
-            var finish = ActionButton("返回浮窗", "", Home, true);
+                slider.Space(0, 9), LabelText("外观预览", 13, Dim, true).Space(0, 16), sample.Space(0, 8, 0, 12));
+            var reset = ActionButton("恢复默认", Symbol.None, () => Choose(false, 0, 100));
+            var finish = ActionButton("返回浮窗", Symbol.None, Home, true);
             DockIn(Equal(reset.Space(0, 0, 5), finish.Space(5)).Space(18, 10, 18, 17), Dock.Bottom);
             ContentArea(Scroll(body.Space(18, 5, 18, 0)));
         }

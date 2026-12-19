@@ -36,7 +36,7 @@ namespace Shike
         {
             var title = ShowAssistant ? "收起 AI 对话" : "展开 AI 对话";
             var body = Row(LabelText("AI 对话", 12, Accent, true),
-                Glyph(ShowAssistant ? "\uE70E" : "\uE70D", 10, Accent).Space(6));
+                Glyph(ShowAssistant ? Symbol.Up : Symbol.Down, 10, Accent).Space(6));
             return ButtonFor(title, body, () =>
             {
                 Data.ShowAssistant = !ShowAssistant;

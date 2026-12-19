@@ -145,7 +145,7 @@ namespace Shike
             AutomationProperties.SetName(editor, "识别文字");
 
             var note = DescriptionText("", 12);
-            var copy = ActionButton("复制文字", "\uE8C8", () =>
+            var copy = ActionButton("复制文字", Symbol.Copy, () =>
             {
                 try
                 {
@@ -157,8 +157,8 @@ namespace Shike
                     note.Text = "剪贴板正被占用，请稍后重试。";
                 }
             });
-            var extract = ActionButton("提取待办", "\uE73E", () => Import(editor.Text, "图片识别"), true);
-            var aiPlan = ActionButton("AI 计划", "", () =>
+            var extract = ActionButton("提取待办", Symbol.Check, () => Import(editor.Text, "图片识别"), true);
+            var aiPlan = ActionButton("AI 计划", Symbol.None, () =>
                 OpenAiPlanner(editor.Text, () => ReviewImage(picture, editor.Text, returnToCalendar)))
                 .Tool("带入校对后的文字，点击生成前不会发送");
             void UpdateActions()

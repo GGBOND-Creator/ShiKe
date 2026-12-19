@@ -39,9 +39,24 @@ namespace Shike
             {
                 Click(win, "今日执行");
                 Must(Sees("已完成 2 / 5") && Sees("41%") && Sees("剩余 35:00") && Sees("科研楼 302") && Sees("图书馆"), "today clock, progress and venues");
+                var dial = Elements(win).OfType<ScheduleDial>().Single();
+                Must(Math.Abs(dial.Progress - 25.0 / 60) < .0001 && dial.ActualWidth == dial.ActualHeight,
+                    "dial matches elapsed time and stays round");
+                Must(win.UseLayoutRounding && win.SnapsToDevicePixels
+                    && TextOptions.GetTextFormattingMode(win) == TextFormattingMode.Ideal, "render labels and align to the current display");
+                Must(Elements(win).OfType<System.Windows.UIElement>().Where(e => e.Effect != null)
+                    .All(e => e is Border border && border.Child == null && !border.IsHitTestVisible),
+                    "shadow effects never rasterize the visible content");
+                using (var tray = Desk.TrayIcon())
+                    Must(tray.Size == System.Windows.Forms.SystemInformation.SmallIconSize, "native tray icon size");
                 Shot(win, "today");
+                foreach (double scale in new[] { 1.0, 1.25, 1.5 })
+                    Shot(win, "today-" + (int)(scale * 100), scale);
                 Click(win, "完成");
                 Must(writing.Done && Sees("已完成 3 / 5") && Sees("后开始"), "complete from focus");
+                Must(Elements(win).OfType<Grid>().Any(e => AutomationProperties.GetName(e) == "开始时间 17:00"),
+                    "upcoming dial reads the next start time");
+                Shot(win, "upcoming");
                 Click(win, "撤销");
                 Must(!writing.Done && Sees("进行中"), "undo completion from focus");
                 var original = writing.At;
@@ -57,10 +72,13 @@ namespace Shike
                 Must(writing.Location == "科研楼 302", "restore location");
                 Click(win, "展开 AI 对话");
                 var draft = NamedField(win, "日程对话");
+                dial = Elements(win).OfType<ScheduleDial>().Single();
                 draft.Text = "这句还没写完";
                 time = time.AddSeconds(1);
                 win.RefreshTime();
                 Must(Sees("剩余 34:59"), "second tick");
+                Must(dial == Elements(win).OfType<ScheduleDial>().Single() && dial.Progress > 25.0 / 60,
+                    "update the dial without rebuilding the window");
                 time = meeting.At.Value;
                 win.RefreshTime();
                 Must(Sees("已过时间") && Sees("剩余 40:00") && draft == NamedField(win, "日程对话"), "advance without replacing text input");
@@ -78,9 +96,14 @@ namespace Shike
                 win.UpdateLayout();
                 var slider = Elements(win).OfType<Slider>().Single();
                 slider.Value = 85;
+                Must(TextOptions.GetTextRenderingMode(slider) == TextRenderingMode.Grayscale,
+                    "avoid colored fringes on a translucent window");
                 var saved = Vault.Load(file);
                 Must(saved.DarkMode && saved.PreferToday && saved.OpacityPercent == 85 && saved.ThemeIndex == 1 && win.Opacity == .85, "appearance and preferred mode persist");
                 slider.Value = 100;
+                Must(RenderOptions.GetClearTypeHint(slider) == ClearTypeHint.Enabled ||
+                    Elements(win).OfType<Border>().Any(b => RenderOptions.GetClearTypeHint(b) == ClearTypeHint.Enabled),
+                    "opaque surface opts into native text rendering");
                 Shot(win, "appearance");
                 time = time.AddSeconds(6);
                 Click(win, "返回浮窗");
@@ -90,6 +113,8 @@ namespace Shike
                 win.Width = 352;
                 win.Height = 480;
                 Shot(win, "today-small", 1.5);
+                Must(!Elements(win).OfType<ScheduleDial>().Any() && Sees("41%"),
+                    "compact window keeps the progress percentage without squeezing in a dial");
                 var finish = Elements(win).OfType<Button>().Single(b => AutomationProperties.GetName(b) == "完成");
                 var bottom = finish.TranslatePoint(new System.Windows.Point(0, finish.ActualHeight), win).Y;
                 var footer = Elements(win).OfType<Button>().Single(b => AutomationProperties.GetName(b) == "导入图片");

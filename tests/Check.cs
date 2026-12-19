@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Drawing;
 using System.Windows.Threading;
+using Media = System.Windows.Media;
 namespace Shike
 {
     static partial class Check
@@ -326,18 +327,42 @@ namespace Shike
             Must(b != null && b.IsEnabled, "button " + action);
             b.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
         }
-        static void Shot(System.Windows.Window window, string name, double scale = 1)
+        // 从 WPF 矢量树直接渲染双倍像素。图片会在不同屏幕查看，禁用仅适合当前屏幕的子像素着色。
+        static void Shot(System.Windows.Window window, string name, double scale = 2)
         {
             window.UpdateLayout();
             var folder = Environment.GetEnvironmentVariable("SHIKE_PREVIEWS");
             if (string.IsNullOrEmpty(folder))
                 return;
             Directory.CreateDirectory(folder);
-            var img = new System.Windows.Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(window.Width * scale),
-                (int)Math.Ceiling(window.Height * scale), 96 * scale, 96 * scale, System.Windows.Media.PixelFormats.Pbgra32);
-            img.Render((System.Windows.Media.Visual)window.Content);
-            var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
-            png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(img));
+            var img = new Media.Imaging.RenderTargetBitmap((int)Math.Ceiling(window.Width * scale),
+                (int)Math.Ceiling(window.Height * scale), 96 * scale, 96 * scale, Media.PixelFormats.Pbgra32);
+            var background = new Media.DrawingVisual();
+            bool dark = window is Desk desk && desk.Data.DarkMode;
+            using (var context = background.RenderOpen())
+            {
+                var color = dark ? Media.Color.FromRgb(11, 20, 33) : Media.Color.FromRgb(224, 232, 240);
+                context.DrawRectangle(new Media.SolidColorBrush(color), null,
+                    new System.Windows.Rect(0, 0, img.PixelWidth / scale, img.PixelHeight / scale));
+            }
+            img.Render(background);
+            var root = (Media.Visual)window.Content;
+            var mode = Media.TextOptions.TextRenderingModeProperty;
+            var previous = root.ReadLocalValue(mode);
+            try
+            {
+                root.SetValue(mode, Media.TextRenderingMode.Grayscale);
+                img.Render(root);
+            }
+            finally
+            {
+                if (previous == System.Windows.DependencyProperty.UnsetValue)
+                    root.ClearValue(mode);
+                else
+                    root.SetValue(mode, previous);
+            }
+            var png = new Media.Imaging.PngBitmapEncoder();
+            png.Frames.Add(Media.Imaging.BitmapFrame.Create(img));
             using (var f = File.Create(Path.Combine(folder, name + ".png")))
                 png.Save(f);
         }

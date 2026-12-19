@@ -171,7 +171,7 @@ namespace Shike
                 .Tool("放大查看原图");
             preview.Width = 76;
             preview.IsEnabled = photo.Picture != null;
-            var remove = Small("移除图片", "\uE711", RemoveChatImage).Tool("移除图片及其识别文字");
+            var remove = Small("移除图片", Symbol.Close, RemoveChatImage).Tool("移除图片及其识别文字");
             remove.VerticalAlignment = VerticalAlignment.Center;
             FrameworkElement content;
             if (photo.Loading)
@@ -203,7 +203,7 @@ namespace Shike
         private void OpenPhotoPreview(BitmapSource picture)
         {
             ClosePhotoPreview();
-            var close = Small("关闭图片预览", "\uE711", ClosePhotoPreview);
+            var close = Small("关闭图片预览", Symbol.Close, ClosePhotoPreview);
             var view = new DockPanel();
             DockPanel.SetDock(close, Dock.Top);
             close.HorizontalAlignment = HorizontalAlignment.Right;

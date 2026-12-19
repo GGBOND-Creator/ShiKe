@@ -49,7 +49,7 @@ namespace Shike
             clock = LabelText(DateTime.Now.ToString("HH:mm:ss"), 13, Dim);
             clock.ToolTip = "跟随 Windows 系统时间";
             OnPaneSize(size => clock.Visibility = size.Width < 470 ? Visibility.Collapsed : Visibility.Visible);
-            return Row(UndoButton().Space(0, 0, 8), clock.Space(0, 0, 14), Card(switches, Inset, 10, 2).Space(0, 0, 5));
+            return Row(UndoButton().Space(0, 0, 8), clock.Space(0, 0, 14), Well(switches, 11, 2).Space(0, 0, 5));
         }
 
         private void ShowCalendar()
@@ -82,7 +82,7 @@ namespace Shike
             var help = LabelText(hint, 12, Dim).Tool(hint);
             OnPaneSize(size => help.Visibility = size.Width < 636 ? Visibility.Collapsed : Visibility.Visible);
             var bar = Split(Split(inbox.Space(0, 0, 12), help, false),
-                Row(ChatToggle(), ActionButton("新增任务", "\uE710", AddTask, true).Space(8)));
+                Row(ChatToggle(), ActionButton("新增任务", Symbol.Add, AddTask, true).Space(8)));
             DockIn(bar.Space(16, 6, 16, 8), Dock.Bottom);
             if (calendarSpan == SpanKind.Week)
                 WeekColumns(start, entries);
@@ -111,8 +111,8 @@ namespace Shike
             }
             string step = yearly ? "月" : unit;
             string reset = yearly ? "回到本月" : "本" + unit;
-            var previous = Small("上一" + step, "\uE76B", () => Move(-1));
-            var next = Small("下一" + step, "\uE76C", () => Move(1));
+            var previous = Small("上一" + step, Symbol.Left, () => Move(-1));
+            var next = Small("下一" + step, Symbol.Right, () => Move(1));
             var today = ButtonFor(reset, LabelText(reset, 12, Accent, true), OpenCalendar, Pale, 30);
             var title = LabelText(caption, 18, Ink, true).Tool(caption);
             var heading = Split(title, Row(previous, today.Space(4, 0, 4), next));

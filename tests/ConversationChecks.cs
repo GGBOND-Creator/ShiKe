@@ -66,7 +66,7 @@ namespace Shike
                 Must(original == (win.Width, win.Height, win.Left, win.Top), "reply keeps frame and placement");
                 Must(book.Items.Single().At.Value.Hour == 9, "conversation does not change time until approved");
                 Shot(win, "chat");
-                foreach (double scale in new[] { 1.25, 1.5, 2 })
+                foreach (double scale in new[] { 1.0, 1.25, 1.5 })
                     Shot(win, "chat-" + (int)(100 * scale), scale);
                 var chat = NamedField(win, "日程对话");
                 var bounds = chat.TranslatePoint(new System.Windows.Point(chat.ActualWidth, chat.ActualHeight), win);

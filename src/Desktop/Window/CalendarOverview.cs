@@ -83,7 +83,7 @@ namespace Shike
             lines.Children.Add(LabelText(item == null ? "" : $"{item.At:HH:mm}  {item.Title}", 12,
                 today ? "White" : item?.Done == true ? Dim : Accent).Space(0, 5));
             var dayButton = ButtonFor("查看 " + day.ToString("yyyy-MM-dd"), lines, () => Navigate(day, SpanKind.Week),
-                today ? Accent : items.Count > 0 ? Pale : Inset, -1, 10);
+                today ? Accent : items.Count > 0 ? Pale : Inset, -1, 10, relief: today);
             var compact = Stack(LabelText(day.Day.ToString(), 13, today ? "White" : Ink, true).Middle(),
                 items.Count == 0 ? null : LabelText($"{items.Count} 项", 10, accent, true).Middle());
             dayButton.SizeChanged += (s, e) =>
@@ -126,7 +126,7 @@ namespace Shike
             var summary = LabelText(total == 0 ? "" : total + " 项", 12, Accent, true);
             var card = Stack(Split(title, summary), dates.Space(0, 4));
             var button = ButtonFor("打开 " + month.ToString("yyyy-MM"), card, () => Navigate(month, SpanKind.Month),
-                current ? Pale : Inset, -1, 13);
+                current ? Pale : Raised, -1, 13);
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             return button.Space(4, 3, 4, 3);
         }

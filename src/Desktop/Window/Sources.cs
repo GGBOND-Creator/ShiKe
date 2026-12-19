@@ -33,20 +33,20 @@ namespace Shike
             watchLabels.Clear();
             foreach (var w in watches)
             {
-                var pause = Small(w.Paused ? "继续" : "暂停", w.Paused ? "\uE768" : "\uE769", () =>
+                var pause = Small(w.Paused ? "继续" : "暂停", w.Paused ? Symbol.Play : Symbol.Pause, () =>
                 {
                     w.Paused = !w.Paused;
                     w.State = w.Paused ? "已暂停" : "等待读取";
                     Sources();
                     StartScan();
                 });
-                var remove = Small("解除绑定", "\uE711", () => { w.Paused = true; watches.Remove(w); Sources(); });
+                var remove = Small("解除绑定", Symbol.Close, () => { w.Paused = true; watches.Remove(w); Sources(); });
                 var label = LabelText(w.State, 11, Dim).Space(0, 5);
                 label.Tool(w.State);
                 watchLabels.Add(w, label);
                 rows.Children.Add(Card(Stack(Split(LabelText(w.Source, 13, Ink, true), Row(pause, remove)), label), Pale, 9, 9).Space(0, 0, 0, 8));
             }
-            var select = ActionButton("5 秒后开始框选", "\uE722", Countdown, true, 40);
+            var select = ActionButton("5 秒后开始框选", Symbol.SelectArea, Countdown, true, 40);
             DockIn(select.Space(17, 10, 17, 16), Dock.Bottom);
             if (tip != "")
                 rows.Children.Add(Card(DescriptionText(tip, 13, Sun), Sand, 8, 9).Space(0, 0, 0, 10));
@@ -76,7 +76,7 @@ namespace Shike
             Reset("count");
             int n = 5;
             var number = LabelText("5", 54, Accent, true).Middle();
-            var center = Stack(number, LabelText("现在切到 QQ 或微信对话", 16, Ink, true).Middle().Space(0, 14), DescriptionText("点击要识别的聊天，让它处于最前面。", 13).Middle().Space(0, 7), ActionButton("取消", "", AbortBinding).Middle().Space(0, 22));
+            var center = Stack(number, LabelText("现在切到 QQ 或微信对话", 16, Ink, true).Middle().Space(0, 14), DescriptionText("点击要识别的聊天，让它处于最前面。", 13).Middle().Space(0, 7), ActionButton("取消", Symbol.None, AbortBinding).Middle().Space(0, 22));
             center.VerticalAlignment = VerticalAlignment.Center;
             ContentArea(center);
             countdown = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -122,7 +122,7 @@ namespace Shike
                     var summary = Stack(LabelText(w.App + " 识别到的标题", 13, Dim).Space(0, 10, 0, 12), Card(name, Pale, 10, 14),
                      DescriptionText("请核对名称是否完整。确认后只在这个窗口的标题画面保持一致时，识别你框选的消息区。").Space(0, 14),
                      DescriptionText("同名聊天可能无法区分。建议把目标对话单独打开，并把拾刻移到选区外。", 12, Sun).Space(0, 14));
-                    var okBtn = ActionButton("开启读取", "\uE73E", () =>
+                    var okBtn = ActionButton("开启读取", Symbol.Check, () =>
                     {
                         if (watches.Any(v => v.Handle == w.Handle && v.Name == w.Name))
                         {
@@ -137,7 +137,7 @@ namespace Shike
                         Home();
                         StartScan();
                     }, true, 39);
-                    DockIn(Equal(ActionButton("重选", "", Sources).Space(0, 0, 6), okBtn).Space(16, 10, 16, 16), Dock.Bottom);
+                    DockIn(Equal(ActionButton("重选", Symbol.None, Sources).Space(0, 0, 6), okBtn).Space(16, 10, 16, 16), Dock.Bottom);
                     ContentArea(Scroll(summary.Space(18, 2, 18, 9)));
                     Reveal();
                     return;

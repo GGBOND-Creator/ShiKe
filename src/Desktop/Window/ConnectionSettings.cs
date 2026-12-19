@@ -116,9 +116,9 @@ namespace Shike
             var profile = options.Current;
             var hint = DescriptionText("", 12);
             var form = Stack();
-            var apply = ActionButton("保存并使用", "\uE73E", Apply, true);
+            var apply = ActionButton("保存并使用", Symbol.Check, Apply, true);
             Button test = null;
-            test = ActionButton("测试连接", "", Test);
+            test = ActionButton("测试连接", Symbol.None, Test);
             var footer = Stack(hint.Space(0, 6, 0, 8), Split(test, apply));
             test.HorizontalAlignment = HorizontalAlignment.Left;
             test.Visibility = codex ? Visibility.Collapsed : Visibility.Visible;
